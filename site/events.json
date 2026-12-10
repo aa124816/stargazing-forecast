@@ -1,6 +1,7 @@
 [
   {"id":"e-sample-jupiter","name":"範例：木星","site":"ntnu-science","time":"2026-12-12T18:00:00Z","target":{"type":"planet","body":"jupiter"},"az":101.88,"el":53.66,"note":"測試用範例，可在管理頁刪除"},
   {"id":"e-sample-m42","name":"範例：M42 獵戶座大星雲","site":"hehuan","time":"2026-12-13T15:00:00Z","target":{"type":"radec","ra":5.588056,"dec":-5.391111,"epoch":"J2000"},"az":150.78,"el":56.82,"note":"測試用範例，可在管理頁刪除"},
+  {"id":"e-mxhwco10","name":"恩克彗星","site":"ntnu-science","time":"2026-12-20T10:03:00Z","target":{"type":"horizons","id":"2P","resolved_for":"2P|25.0074,121.5373,40|2026-12-20T10:03:00Z","hz_name":"2P/Encke","ra":22.559457,"dec":4.69425,"epoch":"J2000"},"az":230.73,"el":60.4},
   {"id":"opp-jupiter-20270211-ntnu-science","name":"木星衝","site":"ntnu-science","time":"2027-02-10T16:11:00Z","target":{"type":"planet","body":"jupiter"},"az":179.82,"el":80.13,"note":"衝：2027/2/11（四）09:06（誤差約 ±2 小時），距地球 4.36 AU；事件時刻取當晚木星最高的時刻。"},
   {"id":"opp-mars-20270219-ntnu-science","name":"火星衝","site":"ntnu-science","time":"2027-02-19T16:14:00Z","target":{"type":"planet","body":"mars"},"az":179.86,"el":80.37,"note":"衝：2027/2/19（五）23:44（誤差約 ±2 小時），距地球 0.68 AU；事件時刻取當晚火星最高的時刻。"}
 ]
