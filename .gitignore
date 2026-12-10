@@ -16,3 +16,5 @@ site/data/event_history.json
 
 # 管理後端的環境設定（含管理者 email 名單，不公開）
 admin-api/env.yaml
+# 交接筆記（含管理者 email，不公開）
+HANDOFF.md
