@@ -2,7 +2,6 @@
   const GiB = 1024 ** 3;
   const TZ = 8 * 3600e3;
   const WORKFLOW = "update.yml";
-  const API = "https://api.github.com";
   const STEP_NAME = { fetch: "抓預報", discover: "查起報時間", usage: "用量統計" };
 
   const $ = (id) => document.getElementById(id);
@@ -153,69 +152,26 @@
       "</tbody>";
   }
 
-  // ---------- 手動觸發 workflow ----------
-  const cfg = () => ({ repo: $("repo").value.trim(), branch: $("branch").value.trim() || "main", token: $("token").value.trim() });
-  function guessRepo() {
-    const host = location.hostname;
-    if (!host.endsWith(".github.io")) return "";
-    const first = location.pathname.split("/").filter(Boolean)[0];
-    const owner = host.split(".")[0];
-    return first && !first.endsWith(".html") ? `${owner}/${first}` : `${owner}/${host}`;
-  }
-  function loadSettings() {
-    $("repo").value = localStorage.getItem("admin.repo") || guessRepo();
-    $("branch").value = localStorage.getItem("admin.branch") || "main";
-    $("token").value = localStorage.getItem("admin.token") || sessionStorage.getItem("admin.token") || "";
-  }
-  function storeSettings() {
-    const { repo, branch, token } = cfg();
-    localStorage.setItem("admin.repo", repo);
-    localStorage.setItem("admin.branch", branch);
-    if (!localStorage.getItem("admin.token")) sessionStorage.setItem("admin.token", token);
-  }
-
-  async function gh(path, opts = {}) {
-    const res = await fetch(`${API}${path}`, {
-      ...opts,
-      headers: {
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        Authorization: `Bearer ${cfg().token}`,
-        ...(opts.body ? { "Content-Type": "application/json" } : {}),
-      },
-    });
-    if (res.status === 204) return null;
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) { const e = new Error(body.message || `HTTP ${res.status}`); e.status = res.status; throw e; }
-    return body;
-  }
-
+  // ---------- 手動觸發 workflow（Google 登入，經由後端） ----------
   async function dispatch(mode) {
-    const { repo, branch, token } = cfg();
     const msg = $("runMsg");
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) { msg.textContent = "請先填 repo 和權杖。"; msg.className = "msg err"; return; }
     const force = $("force").checked;
     if (mode === "fetch" && force && !confirm("強制抓取會忽略額度保護線，確定嗎？")) return;
     msg.textContent = "送出中…"; msg.className = "msg";
     try {
-      await gh(`/repos/${repo}/actions/workflows/${WORKFLOW}/dispatches`, {
-        method: "POST",
-        body: JSON.stringify({ ref: branch, inputs: { mode, force: String(force) } }),
-      });
-      storeSettings();
+      await Auth.api("/api/dispatch", { method: "POST", body: JSON.stringify({ mode, force }) });
       msg.textContent = `已送出「${mode === "fetch" ? "抓最新預報" : "只更新用量"}」。通常 1–3 分鐘完成，完成後重新整理這頁即可看到新用量。`;
       msg.className = "msg ok";
       pollRuns(0);
     } catch (e) {
-      msg.textContent = `送出失敗：${e.status === 403 || e.status === 404 ? "權杖沒有這個 repo 的 Actions 寫入權限，或 repo 名稱錯誤" : e.status === 401 ? "權杖無效或已過期" : e.message}`;
+      msg.textContent = `送出失敗：${e.message}`;
       msg.className = "msg err";
     }
   }
 
   async function pollRuns(n) {
-    const { repo } = cfg();
     try {
-      const data = await gh(`/repos/${repo}/actions/workflows/${WORKFLOW}/runs?per_page=5&event=workflow_dispatch`);
+      const data = await Auth.api("/api/runs");
       const runs = data.workflow_runs ?? [];
       const t = $("runs");
       t.hidden = !runs.length;
@@ -229,10 +185,20 @@
   }
 
   async function init() {
-    loadSettings();
     $("fetchBtn").onclick = () => dispatch("fetch");
     $("usageBtn").onclick = () => dispatch("usage");
-    if (cfg().token && cfg().repo) pollRuns(0);
+    const setLogged = (email) => {
+      $("whoami").textContent = email ? `已登入：${email}` : "";
+      $("gsiBtn").hidden = !!email;
+      $("logoutBtn").hidden = !email;
+      $("fetchBtn").disabled = $("usageBtn").disabled = !email;
+    };
+    setLogged(null);
+    Auth.on("login", (me) => { setLogged(me.email); $("runMsg").textContent = ""; pollRuns(0); });
+    Auth.on("logout", ({ expired }) => { setLogged(null); $("runMsg").textContent = expired ? "登入已過期，請重新登入。" : "已登出。"; $("runMsg").className = "msg"; });
+    Auth.on("error", (e) => { $("runMsg").textContent = e.message; $("runMsg").className = "msg err"; });
+    $("logoutBtn").onclick = () => Auth.logout();
+    Auth.start($("gsiBtn"));
     try {
       const res = await fetch("data/usage.json", { cache: "no-store" });
       if (!res.ok) throw new Error(res.status === 404 ? "還沒有用量資料，請先執行一次「只更新用量」" : `HTTP ${res.status}`);

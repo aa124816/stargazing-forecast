@@ -1,123 +1,64 @@
 (() => {
-  // 與 scripts/fetch_forecast.py 的檢查一致；範圍越大，BigQuery 查詢掃描越多
+  // 與 scripts/fetch_forecast.py、admin-api/main.py 的檢查一致；範圍越大，BigQuery 查詢掃描越多
   const BOUNDS = { latMin: 21.0, latMax: 26.5, lonMin: 118.0, lonMax: 122.5 };
   const MAX_SITES = 30;
-  const FILE = "sites.json";
-  const API = "https://api.github.com";
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const msg = (el, text, kind = "") => { el.textContent = text; el.className = `msg ${kind}`; };
 
   let sites = [];       // 目前編輯中的清單
-  let savedJson = "";   // GitHub 上的版本，用來判斷有沒有變更
+  let savedJson = "";   // repo 上的版本，用來判斷有沒有變更
   let sha = null;       // sites.json 的 blob sha，儲存時用來避免覆蓋別人的修改
   let map = null, markers = null, pick = null;
 
-  // ---------- 設定 ----------
-  function guessRepo() {
-    const host = location.hostname;
-    if (!host.endsWith(".github.io")) return "";
-    const owner = host.split(".")[0];
-    const first = location.pathname.split("/").filter(Boolean)[0];
-    return first && !first.endsWith(".html") ? `${owner}/${first}` : `${owner}/${host}`;
-  }
-
-  const cfg = () => ({ repo: $("repo").value.trim(), branch: $("branch").value.trim() || "main", token: $("token").value.trim() });
-
-  function loadSettings() {
-    $("repo").value = localStorage.getItem("admin.repo") || guessRepo();
-    $("branch").value = localStorage.getItem("admin.branch") || "main";
-    const saved = localStorage.getItem("admin.token");
-    $("token").value = saved || sessionStorage.getItem("admin.token") || "";
-    $("remember").checked = !!saved;
-  }
-
-  function storeSettings() {
-    const { repo, branch, token } = cfg();
-    localStorage.setItem("admin.repo", repo);
-    localStorage.setItem("admin.branch", branch);
-    if ($("remember").checked) { localStorage.setItem("admin.token", token); sessionStorage.removeItem("admin.token"); }
-    else { sessionStorage.setItem("admin.token", token); localStorage.removeItem("admin.token"); }
-  }
-
-  // ---------- GitHub API ----------
-  async function gh(path, opts = {}) {
-    const res = await fetch(`${API}${path}`, {
-      ...opts,
-      headers: {
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        Authorization: `Bearer ${cfg().token}`,
-        ...(opts.body ? { "Content-Type": "application/json" } : {}),
-      },
-    });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const err = new Error(body.message || `HTTP ${res.status}`);
-      err.status = res.status;
-      throw err;
-    }
-    return body;
-  }
-
-  const b64decode = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
-  const b64encode = (text) => { let s = ""; new TextEncoder().encode(text).forEach((b) => (s += String.fromCharCode(b))); return btoa(s); };
-
-  async function login() {
-    const { repo, branch, token } = cfg();
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return msg($("loginMsg"), "Repo 格式應為「帳號/repo 名稱」。", "err");
-    if (!token) return msg($("loginMsg"), "請輸入權杖。", "err");
-    msg($("loginMsg"), "連線中…");
+  // ---------- 登入（Google 帳號；是否在管理者名單內由後端判斷） ----------
+  async function onLogin(me) {
+    msg($("loginMsg"), "讀取中…");
     try {
-      const info = await gh(`/repos/${repo}`);
-      if (!info.permissions?.push) throw new Error("這個權杖對 repo 沒有寫入權限");
       await reload();
-      storeSettings();
-      document.dispatchEvent(new CustomEvent("admin:login"));
-      msg($("loginMsg"), `已登入 ${repo}（${branch}）`, "ok");
-      $("editor").hidden = false;
+      $("whoami").textContent = `已登入：${me.email}`;
       $("logoutBtn").hidden = false;
+      $("gsiBtn").hidden = true;
+      $("editor").hidden = false;
+      msg($("loginMsg"), "");
+      document.dispatchEvent(new CustomEvent("admin:login"));
       initMap();
     } catch (e) {
-      msg($("loginMsg"), `登入失敗：${e.status === 401 ? "權杖無效或已過期" : e.status === 404 ? "找不到 repo，或權杖沒有這個 repo 的權限" : e.message}`, "err");
+      msg($("loginMsg"), `讀取失敗：${e.message}`, "err");
     }
+  }
+
+  function onLogout({ expired }) {
+    $("whoami").textContent = "";
+    $("logoutBtn").hidden = true;
+    $("gsiBtn").hidden = false;
+    $("editor").hidden = true;
+    document.dispatchEvent(new CustomEvent("admin:logout"));
+    msg($("loginMsg"), expired ? "登入已過期，請重新登入。" : "已登出。", expired ? "err" : "");
   }
 
   async function reload() {
-    const { repo, branch } = cfg();
-    const file = await gh(`/repos/${repo}/contents/${FILE}?ref=${encodeURIComponent(branch)}`);
-    sha = file.sha;
-    sites = JSON.parse(b64decode(file.content));
+    const f = await Auth.api("/api/files/sites");
+    sha = f.sha;
+    sites = JSON.parse(f.text);
     savedJson = JSON.stringify(sites);
     render();
   }
 
-  function logout() {
-    localStorage.removeItem("admin.token");
-    sessionStorage.removeItem("admin.token");
-    $("token").value = "";
-    $("editor").hidden = true;
-    $("logoutBtn").hidden = true;
-    document.dispatchEvent(new CustomEvent("admin:logout"));
-    msg($("loginMsg"), "已登出，權杖已從這個瀏覽器移除。");
-  }
-
   async function save() {
-    const { repo, branch } = cfg();
     $("saveBtn").disabled = true;
     msg($("saveMsg"), "儲存中…");
     const before = JSON.parse(savedJson);
     const added = sites.filter((s) => !before.some((b) => b.id === s.id)).map((s) => s.name);
     const removed = before.filter((b) => !sites.some((s) => s.id === b.id)).map((s) => s.name);
     const parts = [added.length && `新增 ${added.join("、")}`, removed.length && `刪除 ${removed.join("、")}`].filter(Boolean);
-    const text = "[\n" + sites.map((s) => "  " + JSON.stringify(s)).join(",\n") + "\n]\n";
     try {
-      const res = await gh(`/repos/${repo}/contents/${FILE}`, {
+      const res = await Auth.api("/api/files/sites", {
         method: "PUT",
-        body: JSON.stringify({ message: `觀星地點：${parts.join("；") || "更新"}`, content: b64encode(text), sha, branch }),
+        body: JSON.stringify({ data: sites, message: `觀星地點：${parts.join("；") || "更新"}`, sha }),
       });
-      sha = res.content.sha;
+      sha = res.sha;
       savedJson = JSON.stringify(sites);
       render();
       $("saveMsg").innerHTML = added.length
@@ -126,7 +67,7 @@
       $("saveMsg").className = "msg ok";
     } catch (e) {
       $("saveBtn").disabled = false;
-      msg($("saveMsg"), e.status === 409 ? "儲存失敗：GitHub 上的清單在你編輯期間被別人改過了。請重新整理頁面再修改。" : `儲存失敗：${e.message}`, "err");
+      msg($("saveMsg"), e.status === 409 ? "儲存失敗：清單在你編輯期間被別人改過了。請重新整理頁面再修改。" : `儲存失敗：${e.message}`, "err");
     }
   }
 
@@ -156,7 +97,7 @@
     sites.push(site);
     $("addForm").reset();
     if (pick) { pick.remove(); pick = null; }
-    msg($("formMsg"), `已加入「${name}」，記得按「儲存到 GitHub」。`, "ok");
+    msg($("formMsg"), `已加入「${name}」，記得按「儲存」。`, "ok");
     render();
   }
 
@@ -223,17 +164,18 @@
     );
   }
 
-  // 事件編輯（admin-events.js）共用 GitHub 連線與地點清單
-  window.Admin = { gh, cfg, b64decode, b64encode, msg, esc, sites: () => sites, savedSites: () => (savedJson ? JSON.parse(savedJson) : []) };
+  // 事件編輯（admin-events.js）共用後端連線與地點清單
+  window.Admin = { api: (...a) => Auth.api(...a), msg, esc, sites: () => sites, savedSites: () => (savedJson ? JSON.parse(savedJson) : []) };
 
   // ---------- 啟動 ----------
   $("latRange").textContent = `${BOUNDS.latMin}–${BOUNDS.latMax}`;
   $("lonRange").textContent = `${BOUNDS.lonMin}–${BOUNDS.lonMax}`;
-  $("loginBtn").onclick = login;
-  $("logoutBtn").onclick = logout;
+  Auth.on("login", onLogin);
+  Auth.on("logout", onLogout);
+  Auth.on("error", (e) => msg($("loginMsg"), e.message, "err"));
+  $("logoutBtn").onclick = () => Auth.logout();
   $("saveBtn").onclick = save;
   $("addForm").onsubmit = addSite;
   window.addEventListener("beforeunload", (e) => { if (savedJson && JSON.stringify(sites) !== savedJson) e.preventDefault(); });
-  loadSettings();
-  if ($("token").value && $("repo").value) login();
+  Auth.start($("gsiBtn"));
 })();

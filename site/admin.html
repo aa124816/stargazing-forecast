@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>事件與地點管理</title>
-  <link rel="stylesheet" href="style.css?v=20261210d">
+  <link rel="stylesheet" href="style.css?v=20261210f">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="admin.css?v=20261210d">
+  <link rel="stylesheet" href="admin.css?v=20261210f">
 </head>
 <body>
   <header class="top">
@@ -21,15 +21,10 @@
   <main>
     <section id="loginBox">
       <div class="sec-head"><h2>登入</h2></div>
-      <p class="hint">需要對這個 repo 有寫入權限的 GitHub fine-grained personal access token（權限：Contents 讀寫）。權杖只存在你的瀏覽器，直接送到 GitHub API。</p>
-      <div class="form-row">
-        <label>Repo<input id="repo" placeholder="帳號/repo 名稱" autocomplete="off"></label>
-        <label>分支<input id="branch" value="main" autocomplete="off"></label>
-        <label class="grow">權杖<input id="token" type="password" placeholder="github_pat_..." autocomplete="off"></label>
-      </div>
-      <div class="form-row">
-        <label class="check"><input id="remember" type="checkbox">在這台電腦記住權杖</label>
-        <button id="loginBtn" class="primary">登入並讀取</button>
+      <p class="hint">用管理者名單內的 Google 帳號登入。登入約 1 小時後會過期，屆時再按一次登入即可。</p>
+      <div class="form-row login-row">
+        <div id="gsiBtn"></div>
+        <span id="whoami"></span>
         <button id="logoutBtn" hidden>登出</button>
       </div>
       <p class="msg" id="loginMsg"></p>
@@ -40,7 +35,7 @@
         <h2>地點清單 <small id="count"></small></h2>
         <div class="actions">
           <span class="dirty" id="dirty" hidden>有未儲存的變更</span>
-          <button id="saveBtn" class="primary" disabled>儲存到 GitHub</button>
+          <button id="saveBtn" class="primary" disabled>儲存</button>
         </div>
       </div>
 
@@ -78,7 +73,7 @@
         <h2>事件清單 <small id="evCount"></small></h2>
         <div class="actions">
           <span class="dirty" id="evDirty" hidden>有未儲存的變更</span>
-          <button id="evSaveBtn" class="primary" disabled>儲存到 GitHub</button>
+          <button id="evSaveBtn" class="primary" disabled>儲存</button>
         </div>
       </div>
 
@@ -155,8 +150,10 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="astro.js?v=20261210d"></script>
-  <script src="admin.js?v=20261210d"></script>
-  <script src="admin-events.js?v=20261210d"></script>
+  <script src="config.js?v=20261210f"></script>
+  <script src="auth.js?v=20261210f"></script>
+  <script src="astro.js?v=20261210f"></script>
+  <script src="admin.js?v=20261210f"></script>
+  <script src="admin-events.js?v=20261210f"></script>
 </body>
 </html>

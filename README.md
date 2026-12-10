@@ -125,11 +125,47 @@ python scripts/inspect_schema.py
 
 GitHub Pages：**Settings → Pages → Source** 選 **GitHub Actions**（免費方案需要公開 repo）。
 
-## 管理頁與用量儀表板
+## 管理頁與用量儀表板（Google 帳號登入）
 
-- 管理頁 `admin.html`：新增事件、地點。需要 GitHub fine-grained token（只選這個 repo，**Contents：Read and write**）。權杖預設存在 sessionStorage，關掉分頁就消失。
-- 用量儀表板 `usage.html`：本月 BigQuery 用量，以及「抓最新預報」等按鈕（token 要再加 **Actions：Read and write**）。
-- 地點範圍限北緯 21–26.5、東經 118–122.5，最多 30 個（`site/admin.js` 和 `scripts/fetch_forecast.py` 兩邊要一起改）。
+管理頁 `admin.html`（事件、地點）與用量頁 `usage.html` 的「抓最新預報」按鈕，都用 **Google 帳號登入**，只有名單內的帳號能操作。
+
+```
+瀏覽器（GitHub Pages）── Google 登入取得 ID token ──▶ Cloud Run：stargazing-admin（admin-api/）
+                                                          ├─ 驗證 token（簽章、用戶端 ID、email 已驗證、在名單內）
+                                                          ├─ 從 Secret Manager 取 GitHub 權杖
+                                                          └─ 只能讀寫 sites.json、site/events.json（檢查格式後重新排版）
+                                                             與觸發 update.yml
+```
+
+- GitHub 權杖只存在 Secret Manager（`github-admin-token`），不在網頁或管理者電腦上。
+- Cloud Run 服務：`stargazing-admin`（`asia-east1`，最多 2 個執行個體），服務帳號 `stargazing-admin@star-observation.iam.gserviceaccount.com` 只有讀這個密鑰的權限。
+- 公開設定（後端網址、Google 用戶端 ID）在 `site/config.js`。
+- OAuth 同意畫面維持「測試中」，只有列為「測試使用者」的帳號能登入，再加上後端的 `ALLOWED_EMAILS` 名單，兩層都要通過。
+
+**增減管理者**：兩個地方都要改。
+
+1. GCP 主控台 → Google Auth Platform → 目標對象 → 測試使用者。
+2. 後端名單（逗號分隔，會整份取代）：
+
+```powershell
+gcloud run services update stargazing-admin --project=star-observation --region=asia-east1 "--update-env-vars=^@^ALLOWED_EMAILS=a@gmail.com,b@gmail.com"
+```
+
+**更換 GitHub 權杖**（fine-grained，只選這個 repo，Contents 與 Actions 讀寫）：
+
+```powershell
+gcloud secrets versions add github-admin-token --project=star-observation --data-file=-
+```
+
+（貼上權杖後按 Enter，再按 Ctrl+Z、Enter 結束輸入；後端最多 10 分鐘後改用新權杖。）
+
+**重新部署後端**：
+
+```powershell
+gcloud run deploy stargazing-admin --source=admin-api --project=star-observation --region=asia-east1
+```
+
+地點範圍限北緯 21–26.5、東經 118–122.5，最多 30 個；事件最多 100 個（`site/admin.js`、`admin-api/main.py`、`scripts/fetch_forecast.py` 要一起改）。
 
 ## 本機預覽
 

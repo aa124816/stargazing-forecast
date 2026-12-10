@@ -57,3 +57,6 @@ details.gen select { width: 100%; }
 details.gen .hint { margin: 4px 0 8px; }
 details.gen .scroll { overflow-x: auto; }
 #oTable th, #oTable td { white-space: nowrap; }
+
+.login-row { align-items: center; gap: 12px; }
+.login-row #whoami { color: var(--muted, #9fb3d6); }

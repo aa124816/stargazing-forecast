@@ -1,6 +1,5 @@
 // 事件清單編輯：讀寫 repo 的 site/events.json。GitHub 連線與地點清單來自 admin.js（window.Admin）。
 (() => {
-  const FILE = "site/events.json";
   const H = 3600e3, TZ = 8 * H;
   const MAX_EVENTS = 100;
   const COMPASS = ["北", "東北", "東", "東南", "南", "西南", "西", "西北"];
@@ -19,16 +18,9 @@
 
   // ---------- 讀寫 ----------
   async function load() {
-    const { repo, branch } = A().cfg();
-    try {
-      const file = await A().gh(`/repos/${repo}/contents/${FILE}?ref=${encodeURIComponent(branch)}`);
-      sha = file.sha;
-      events = JSON.parse(A().b64decode(file.content));
-    } catch (e) {
-      if (e.status !== 404) throw e;
-      sha = null; // 還沒有這個檔案，儲存時建立
-      events = [];
-    }
+    const f = await A().api("/api/files/events");
+    sha = f.sha; // null：還沒有這個檔案，儲存時建立
+    events = JSON.parse(f.text);
     savedJson = JSON.stringify(events);
     $("evEditor").hidden = false;
     fillSites();
@@ -51,7 +43,6 @@
   }
 
   async function save() {
-    const { repo, branch } = A().cfg();
     $("evSaveBtn").disabled = true;
     A().msg($("evSaveMsg"), "儲存中…");
     const fixed = refreshPointing();
@@ -60,13 +51,12 @@
     const removed = before.filter((b) => !events.some((e) => e.id === b.id)).map((e) => e.name);
     const parts = [added.length && `新增 ${added.join("、")}`, removed.length && `刪除 ${removed.join("、")}`].filter(Boolean);
     events.sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
-    const text = "[\n" + events.map((e) => "  " + JSON.stringify(e)).join(",\n") + "\n]\n";
     try {
-      const res = await A().gh(`/repos/${repo}/contents/${FILE}`, {
+      const res = await A().api("/api/files/events", {
         method: "PUT",
-        body: JSON.stringify({ message: `天文事件：${parts.join("；") || "更新"}`, content: A().b64encode(text), branch, ...(sha ? { sha } : {}) }),
+        body: JSON.stringify({ data: events, message: `天文事件：${parts.join("；") || "更新"}`, sha }),
       });
-      sha = res.content.sha;
+      sha = res.sha;
       savedJson = JSON.stringify(events);
       render();
       const pending = events.filter((e) => e.target?.type === "horizons" && e.az == null).length;
@@ -74,7 +64,7 @@
         (pending ? `其中 ${pending} 個小行星／彗星事件會先向 JPL Horizons 查座標。` : ""), "ok");
     } catch (e) {
       $("evSaveBtn").disabled = false;
-      A().msg($("evSaveMsg"), e.status === 409 ? "儲存失敗：GitHub 上的事件清單在你編輯期間被改過了。請重新整理頁面再修改。" : `儲存失敗：${e.message}`, "err");
+      A().msg($("evSaveMsg"), e.status === 409 ? "儲存失敗：事件清單在你編輯期間被改過了。請重新整理頁面再修改。" : `儲存失敗：${e.message}`, "err");
     }
   }
 
@@ -175,7 +165,7 @@
     if (note) ev.note = note;
     if (editingId) events = events.map((x) => (x.id === editingId ? ev : x));
     else events.push(ev);
-    A().msg($("evFormMsg"), `已${editingId ? "更新" : "加入"}「${f.name}」，記得按「儲存到 GitHub」。`, "ok");
+    A().msg($("evFormMsg"), `已${editingId ? "更新" : "加入"}「${f.name}」，記得按「儲存」。`, "ok");
     resetForm(false);
     render();
   }
@@ -290,7 +280,7 @@
     if (events.length + picked.length > MAX_EVENTS) return A().msg($("oMsg"), `超過 ${MAX_EVENTS} 個事件上限，請少勾幾個或先刪除舊事件。`, "err");
     picked.forEach((c) => { if (!events.some((e) => e.id === c.ev.id)) events.push(c.ev); });
     listOppositions();
-    A().msg($("oMsg"), `已加入 ${picked.length} 個行星衝事件，記得按「儲存到 GitHub」。`, "ok");
+    A().msg($("oMsg"), `已加入 ${picked.length} 個行星衝事件，記得按「儲存」。`, "ok");
     render();
   }
 

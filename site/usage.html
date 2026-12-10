@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>BigQuery 用量</title>
-  <link rel="stylesheet" href="style.css?v=20261210d">
-  <link rel="stylesheet" href="admin.css?v=20261210d">
-  <link rel="stylesheet" href="usage.css?v=20261210d">
+  <link rel="stylesheet" href="style.css?v=20261210f">
+  <link rel="stylesheet" href="admin.css?v=20261210f">
+  <link rel="stylesheet" href="usage.css?v=20261210f">
 </head>
 <body>
   <header class="top">
@@ -54,11 +54,11 @@
 
     <section>
       <div class="sec-head"><h2>手動更新</h2></div>
-      <p class="hint">需要有這個 repo 寫入權限的 fine-grained token，權限要包含 <strong>Actions：Read and write</strong>（觸發 workflow）。與地點管理頁共用登入。</p>
-      <div class="form-row">
-        <label>Repo<input id="repo" placeholder="帳號/repo 名稱" autocomplete="off"></label>
-        <label>分支<input id="branch" value="main" autocomplete="off"></label>
-        <label class="grow">權杖<input id="token" type="password" placeholder="github_pat_..." autocomplete="off"></label>
+      <p class="hint">用管理者名單內的 Google 帳號登入後才能操作。與管理頁共用登入（同一個分頁內）。</p>
+      <div class="form-row login-row">
+        <div id="gsiBtn"></div>
+        <span id="whoami"></span>
+        <button id="logoutBtn" hidden>登出</button>
       </div>
       <div class="form-row">
         <button id="fetchBtn" class="primary">抓最新預報</button>
@@ -79,6 +79,8 @@
     <p>資料來自 BigQuery 的 INFORMATION_SCHEMA.JOBS，在每次執行 workflow 時更新，不是即時數字。BigQuery 每月前 1 TiB 的查詢免費，額度以<strong>帳單帳戶</strong>計算：同一帳單帳戶下其他專案的用量也會算進去，但這裡只看得到本專案。</p>
   </footer>
 
-  <script src="usage.js?v=20261210d"></script>
+  <script src="config.js?v=20261210f"></script>
+  <script src="auth.js?v=20261210f"></script>
+  <script src="usage.js?v=20261210f"></script>
 </body>
 </html>
