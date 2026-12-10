@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>事件與地點管理</title>
-  <link rel="stylesheet" href="style.css?v=20261210g">
+  <link rel="stylesheet" href="style.css?v=20261210h">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="admin.css?v=20261210g">
+  <link rel="stylesheet" href="admin.css?v=20261210h">
 </head>
 <body>
   <header class="top">
@@ -112,8 +112,11 @@
           </fieldset>
           <div class="tpane" data-type="planet"><label>天體<select id="eBody"></select></label></div>
           <div class="tpane" data-type="horizons" hidden>
-            <label>編號或名稱<input id="eHz" maxlength="40" placeholder="例：433、Eros、2024 YR4、C/2023 A3、12P"></label>
-            <p class="hint">瀏覽器不能直接連 JPL Horizons，座標會在儲存後由 GitHub Actions 查詢並寫回（約 1–2 分鐘，不花 BigQuery 額度）。本機可執行 <code>python scripts/resolve_horizons.py</code>。</p>
+            <div class="form-row hz-row">
+              <label class="grow">編號或名稱<input id="eHz" maxlength="40" placeholder="例：433、Eros、2024 YR4、C/2023 A3、12P"></label>
+              <button type="button" id="eHzBtn">查詢 JPL Horizons</button>
+            </div>
+            <p class="hint">先填好地點、日期與時刻，再按「查詢」：會顯示 JPL 找到的天體與當時的方位、仰角；名稱有多個符合時可從候選中點選。不花 BigQuery 額度。</p>
           </div>
           <div class="tpane" data-type="radec" hidden>
             <div class="form-row">
@@ -150,10 +153,10 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="config.js?v=20261210g"></script>
-  <script src="auth.js?v=20261210g"></script>
-  <script src="astro.js?v=20261210g"></script>
-  <script src="admin.js?v=20261210g"></script>
-  <script src="admin-events.js?v=20261210g"></script>
+  <script src="config.js?v=20261210h"></script>
+  <script src="auth.js?v=20261210h"></script>
+  <script src="astro.js?v=20261210h"></script>
+  <script src="admin.js?v=20261210h"></script>
+  <script src="admin-events.js?v=20261210h"></script>
 </body>
 </html>

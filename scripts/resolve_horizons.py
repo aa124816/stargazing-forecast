@@ -1,7 +1,7 @@
 """向 NASA JPL Horizons 查詢小行星／彗星事件的位置，寫回 site/events.json。
 
-管理頁新增「小行星／彗星（JPL Horizons）」事件時只存編號或名稱；瀏覽器不能直接連
-Horizons（沒有開放跨網域存取），所以由這支程式在 GitHub Actions 或本機查詢：
+管理頁按「查詢 JPL Horizons」時，管理後端（admin-api/）已經查好並存入座標；
+這支程式在 GitHub Actions 補查還沒查過、或地點座標改過的事件：
 
     python scripts/resolve_horizons.py           # 只查還沒查過、或地點／時間改過的事件
     python scripts/resolve_horizons.py --all     # 全部重查
@@ -18,71 +18,21 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 import time
 import urllib.error
-import urllib.parse
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SITES_FILE = ROOT / "sites.json"
 EVENTS_FILE = ROOT / "site" / "events.json"
-API = "https://ssd.jpl.nasa.gov/api/horizons.api"
+sys.path.insert(0, str(ROOT / "admin-api"))
+from horizons import query, resolved_key  # noqa: E402  與管理後端共用
 
 
 def log(msg: str) -> None:
     print(msg, flush=True)
-
-
-def command_for(ident: str) -> str:
-    """把使用者輸入的編號或名稱轉成 Horizons 的 COMMAND。"""
-    s = ident.strip()
-    if re.fullmatch(r"\d+", s):                                # 433 → 小行星編號
-        return f"{s};"
-    if "/" in s or re.fullmatch(r"\d+[PDI]", s, re.I):        # C/2023 A3、12P → 彗星，取最近一次回歸
-        return f"DES={s};CAP;NOFRAG;"
-    if re.fullmatch(r"\d{4} [A-Z]{2}\d*", s):                  # 2024 YR4 → 暫定編號
-        return f"DES={s};"
-    return f"{s};"                                             # 名稱，例如 Eros
-
-
-def query(ident: str, lat: float, lon: float, elev_m: float, when: datetime) -> dict:
-    q = lambda v: f"'{v}'"
-    params = {
-        "format": "json", "COMMAND": q(command_for(ident)), "OBJ_DATA": "NO", "MAKE_EPHEM": "YES",
-        "EPHEM_TYPE": "OBSERVER", "CENTER": q("coord@399"), "COORD_TYPE": "GEODETIC",
-        "SITE_COORD": q(f"{lon},{lat},{elev_m / 1000:.3f}"), "TIME_TYPE": "UT",
-        "TLIST": q(when.strftime("%Y-%m-%d %H:%M:%S")), "QUANTITIES": q("1,4"),
-        "ANG_FORMAT": "DEG", "CSV_FORMAT": "YES",
-    }
-    req = urllib.request.Request(f"{API}?{urllib.parse.urlencode(params)}", headers={"User-Agent": "stargazing-forecast"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        data = json.loads(r.read())
-    if "error" in data:
-        return {"error": str(data["error"])[:300]}
-    text = data.get("result", "")
-    if "$$SOE" not in text:
-        # 名稱有多個符合時，Horizons 會列出候選清單（虛線後每行一個）
-        lines = text.splitlines()
-        dash = next((i for i, ln in enumerate(lines) if ln.strip().startswith("----")), None)
-        if dash is not None:
-            cands = [" ".join(ln.split()) for ln in lines[dash + 1:] if ln.strip()][:6]
-            cands = [c for c in cands if re.match(r"-?\d", c)]
-            if cands:
-                return {"error": "有多個天體符合，請改填編號。候選：" + "；".join(cands)[:280]}
-        rest = [ln.strip() for ln in lines if ln.strip() and not ln.startswith("*")]
-        return {"error": " / ".join(rest[:6])[:300] or "Horizons 沒有回傳星曆"}
-    m = re.search(r"Target body name:\s*(.+?)\s{2,}", text)
-    row = text.split("$$SOE")[1].split("$$EOE")[0].strip().splitlines()[0]
-    cols = [c.strip() for c in row.split(",")]
-    nums = [float(c) for c in cols[1:] if re.fullmatch(r"-?\d+(\.\d+)?", c)]
-    if len(nums) < 4:
-        return {"error": f"無法解讀 Horizons 回傳的資料：{row[:120]}"}
-    ra_deg, dec, az, el = nums[:4]
-    return {"name": m.group(1) if m else ident, "ra": ra_deg / 15, "dec": dec, "az": az, "el": el}
 
 
 def main() -> int:
@@ -104,7 +54,7 @@ def main() -> int:
         if not site:
             log(f"略過「{ev.get('name')}」：找不到地點 {ev.get('site')}")
             continue
-        key = f"{t.get('id')}|{site['lat']},{site['lon']},{site.get('elev', 0)}|{ev.get('time')}"
+        key = resolved_key(str(t.get("id")), site, ev.get("time"))
         if not args.all and t.get("resolved_for") == key:
             continue
         when = datetime.fromisoformat(ev["time"].replace("Z", "+00:00"))
@@ -115,7 +65,7 @@ def main() -> int:
             continue
         new_t = {"type": "horizons", "id": t.get("id"), "resolved_for": key}
         if "error" in r:
-            new_t["error"] = r["error"]
+            new_t["error"] = (r["error"] + ("候選：" + "；".join(f"{c['id']} {c['label']}" for c in r["candidates"][:6]) if r.get("candidates") else ""))[:400]
             ev["az"] = ev["el"] = None
             log(f"「{ev.get('name')}」：Horizons 查不到 → {r['error']}")
         else:

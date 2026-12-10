@@ -12,6 +12,7 @@
   const fmtLocal = (ms) => { const d = new Date(ms + TZ); return `${d.getUTCFullYear()}/${d.getUTCMonth() + 1}/${d.getUTCDate()}（${WEEK[d.getUTCDay()]}）${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}${d.getUTCSeconds() ? ":" + pad(d.getUTCSeconds()) : ""}`; };
 
   let events = [], savedJson = "", sha = null, editingId = null;
+  let hzFound = null; // 最近一次查詢成功的結果 {id, site, time, target, az, el}
 
   const siteList = () => A().savedSites();
   const siteOf = (id) => siteList().find((s) => s.id === id);
@@ -112,7 +113,10 @@
   }
 
   // 編輯 horizons 事件時，目標、地點、時間都沒改就沿用已查到的座標
+  const isoOf = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
   function keptHorizons(f) {
+    if (f.target?.type === "horizons" && hzFound && hzFound.id === f.target.id && hzFound.site === f.site?.id && Number.isFinite(f.ms) && hzFound.time === isoOf(f.ms))
+      return hzFound;
     const old = editingId && events.find((x) => x.id === editingId);
     if (!old || old.target?.type !== "horizons" || f.target?.type !== "horizons") return null;
     if (old.target.id !== f.target.id || old.site !== f.site?.id || Date.parse(old.time) !== f.ms) return null;
@@ -124,9 +128,12 @@
     const box = $("ePreview");
     if (!f.err && f.target?.type === "horizons") {
       const old = keptHorizons(f);
-      box.innerHTML = old && old.az != null
-        ? `<p><b>方位 ${Number(old.az).toFixed(1)}°（${dirName(old.az)}）· 仰角 ${Number(old.el).toFixed(1)}°</b><br>JPL Horizons：${A().esc(old.target.hz_name || old.target.id)}</p>`
-        : `<p>儲存後由 GitHub Actions 向 JPL Horizons 查詢「${A().esc(f.target.id)}」在這個時刻、這個地點看到的位置。</p>`;
+      if (old && old.az != null) {
+        const warn = old.el <= 0 ? `<p class="warn">這個時刻目標在地平線下。</p>` : old.el < 15 ? `<p class="warn">仰角很低，大氣消光強，雲量判斷也較不準。</p>` : "";
+        box.innerHTML = `<p class="ok-line">✓ JPL Horizons 找到：<b>${A().esc(old.target.hz_name || old.target.id)}</b><br><b>方位 ${Number(old.az).toFixed(1)}°（${dirName(old.az)}）· 仰角 ${Number(old.el).toFixed(1)}°</b><br>赤經 ${Number(old.target.ra).toFixed(3)} h、赤緯 ${Number(old.target.dec).toFixed(2)}°（J2000）</p>${warn}`;
+      } else if (!box.querySelector(".hz-cands")) {
+        box.innerHTML = `<p>按「查詢 JPL Horizons」確認找得到「${A().esc(f.target.id)}」。</p>`;
+      }
       return f;
     }
     if (f.err || !f.pos) { box.innerHTML = f.err && ($("eDate").value || $("eRa").value || $("eAz").value) ? `<p class="warn">${A().esc(f.err)}</p>` : ""; return f; }
@@ -144,6 +151,34 @@
     return f;
   }
 
+  async function lookupHorizons(idOverride) {
+    if (idOverride) $("eHz").value = idOverride;
+    const f = readForm();
+    const box = $("ePreview");
+    if (f.err) { box.innerHTML = `<p class="warn">${A().esc(f.err)}</p>`; return; }
+    const req = { id: f.target.id, site: f.site.id, time: isoOf(f.ms) };
+    $("eHzBtn").disabled = true;
+    box.innerHTML = `<p>正在向 JPL Horizons 查詢「${A().esc(req.id)}」…（通常幾秒鐘）</p>`;
+    try {
+      const r = await A().api("/api/horizons", { method: "POST", body: JSON.stringify(req) });
+      if (r.ok) {
+        hzFound = { ...req, az: r.az, el: r.el,
+          target: { type: "horizons", id: req.id, resolved_for: r.resolved_for, hz_name: r.name, ra: r.ra, dec: r.dec, epoch: "J2000" } };
+        preview();
+      } else {
+        hzFound = null;
+        const cands = (r.candidates || []).map((c) =>
+          `<li><button type="button" class="link" data-hz="${A().esc(c.id)}">${A().esc(c.id)}</button> ${A().esc(c.label)}</li>`).join("");
+        box.innerHTML = `<p class="warn">${A().esc(r.error)}</p>` + (cands ? `<ul class="hz-cands">${cands}</ul>` : "");
+        box.querySelectorAll("[data-hz]").forEach((b) => (b.onclick = () => lookupHorizons(b.dataset.hz)));
+      }
+    } catch (e) {
+      box.innerHTML = `<p class="warn">查詢失敗：${A().esc(e.message)}</p>`;
+    } finally {
+      $("eHzBtn").disabled = false;
+    }
+  }
+
   function submit(e) {
     e.preventDefault();
     const f = preview();
@@ -152,14 +187,14 @@
     if (f.err || (!f.pos && !isHz)) return A().msg($("evFormMsg"), f.err || "無法計算目標位置。", "err");
     if (!editingId && events.length >= MAX_EVENTS) return A().msg($("evFormMsg"), `最多 ${MAX_EVENTS} 個事件，請先刪除舊的。`, "err");
     const kept = isHz ? keptHorizons(f) : null;
+    if (isHz && (!kept || kept.az == null)) return A().msg($("evFormMsg"), "請先按「查詢 JPL Horizons」，確認找得到這個天體（地點、日期、時刻改過也要重新查詢）。", "err");
     const ev = {
       id: editingId || `e-${Date.now().toString(36)}`,
       name: f.name, site: f.site.id,
-      time: new Date(f.ms).toISOString().replace(/\.\d{3}Z$/, "Z"),
+      time: isoOf(f.ms),
       target: kept ? kept.target : f.target,
-      // horizons 事件的方位仰角由 GitHub Actions 查詢後填入
-      az: kept ? kept.az : isHz ? null : Math.round(f.pos.az * 100) / 100,
-      el: kept ? kept.el : isHz ? null : Math.round(f.pos.alt * 100) / 100,
+      az: kept ? kept.az : Math.round(f.pos.az * 100) / 100,
+      el: kept ? kept.el : Math.round(f.pos.alt * 100) / 100,
     };
     const note = $("eNote").value.trim();
     if (note) ev.note = note;
@@ -315,6 +350,7 @@
   $("oAll").onchange = (e) => document.querySelectorAll("#oRows input:not(:disabled)").forEach((x) => (x.checked = e.target.checked));
   document.querySelectorAll('input[name="ttype"]').forEach((r) => (r.onchange = () => { showPane(); preview(); }));
   $("evForm").addEventListener("input", preview);
+  $("eHzBtn").onclick = () => lookupHorizons();
   $("evForm").onsubmit = submit;
   $("eCancel").onclick = () => resetForm();
   $("evSaveBtn").onclick = save;

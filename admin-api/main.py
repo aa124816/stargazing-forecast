@@ -30,6 +30,8 @@ from flask import Flask, g, jsonify, request
 from google.auth.transport import requests as g_requests
 from google.oauth2 import id_token
 
+import horizons
+
 app = Flask(__name__)
 
 CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
@@ -326,6 +328,34 @@ def runs():
     data = gh("GET", f"/repos/{REPO}/actions/workflows/{WORKFLOW}/runs", params={"per_page": 5, "event": "workflow_dispatch"})
     keep = ("id", "status", "conclusion", "created_at", "updated_at", "html_url", "display_title")
     return jsonify({"workflow_runs": [{k: r.get(k) for k in keep} for r in data.get("workflow_runs", [])]})
+
+
+@app.post("/api/horizons")
+@require_login
+def horizons_lookup():
+    """管理頁「查詢」按鈕：依事件的地點與時間向 JPL Horizons 查目標位置。"""
+    body = request.get_json(silent=True) or {}
+    ident = body.get("id")
+    if not isinstance(ident, str) or not horizons.ID_RE.fullmatch(ident.strip()):
+        raise ApiError(400, "請輸入編號或名稱（最多 40 字，只能用英數字與 ( ) / ' . , + - 空白）。")
+    ident = ident.strip()
+    t = body.get("time")
+    if not isinstance(t, str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", t):
+        raise ApiError(400, "時間格式不正確。")
+    when = datetime.fromisoformat(t.replace("Z", "+00:00"))
+    text, _ = read_file("sites")  # 以 repo 上的地點座標為準
+    site = next((s for s in json.loads(text) if s.get("id") == body.get("site")), None)
+    if not site:
+        raise ApiError(400, "找不到這個地點（新地點請先儲存地點清單）。")
+    try:
+        r = horizons.query(ident, site["lat"], site["lon"], site.get("elev", 0), when, timeout=40)
+    except Exception as e:  # 網路錯誤、逾時
+        app.logger.warning("horizons failed: %s", e)
+        raise ApiError(502, "JPL Horizons 沒有回應，請稍後再試。")
+    if "error" in r:
+        return jsonify({"ok": False, "error": r["error"], "candidates": r.get("candidates", [])})
+    return jsonify({"ok": True, "id": ident, "name": r["name"], "ra": round(r["ra"], 6), "dec": round(r["dec"], 5),
+                    "az": round(r["az"], 2), "el": round(r["el"], 2), "resolved_for": horizons.resolved_key(ident, site, t)})
 
 
 @app.get("/")

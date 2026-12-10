@@ -87,6 +87,50 @@
       <polyline points="${pts}" fill="none" stroke="#9fb3d6" stroke-width="1.5"/>${dots}</svg>`;
   }
 
+  // 當晚逐時（17–07 時）：目標每小時依當時位置重算視線
+  function nightFor(ev, site) {
+    const h = data.events?.[ev.id];
+    return h && h.sig === sigOf(ev, site) && h.night ? h.night : null;
+  }
+
+  function nightHtml(night, evMs) {
+    const hs = night.hours, n = hs.length;
+    const W = 600, Hh = 150, pl = 26, pr = 6, pt = 18, pb = 34;
+    const bw = (W - pl - pr) / n;
+    const x = (i) => pl + i * bw;
+    const y = (s) => pt + (1 - s / 100) * (Hh - pt - pb);
+    const dark = (sa) => (sa <= -18 ? "n" : sa <= -6 ? "t" : "d");
+    let best = null;
+    hs.forEach((r) => { if (r.score != null && r.sun <= -12 && (!best || r.score > best.score)) best = r; });
+    const cells = hs.map((r, i) => {
+      const t = Date.parse(r.t), lh = local(t).h;
+      const bg = `<rect x="${x(i)}" y="${pt}" width="${bw}" height="${Hh - pt - pb}" class="sky-${dark(r.sun)}"/>`;
+      const lab = i % 2 === 0 ? `<text x="${x(i) + bw / 2}" y="${Hh - pb + 14}" class="ax">${pad(lh)}</text>` : "";
+      let bar, tip;
+      if (r.score == null) {
+        bar = `<text x="${x(i) + bw / 2}" y="${Hh - pb - 6}" class="na">${r.el < 5 ? "▾" : "–"}</text>`;
+        tip = r.el < 5 ? `目標仰角 ${r.el}°（地平線下或太低）` : "沒有資料";
+      } else {
+        const [cr, cg, cb] = color(r.score);
+        bar = `<rect x="${(x(i) + 2).toFixed(1)}" y="${y(r.score).toFixed(1)}" width="${(bw - 4).toFixed(1)}" height="${(Hh - pb - y(r.score)).toFixed(1)}" rx="2" fill="rgb(${cr},${cg},${cb})"/>` +
+          `<text x="${x(i) + bw / 2}" y="${y(r.score) - 4}" class="v">${r.score}</text>`;
+        tip = `晴空指數 ${r.score}（${verdict(r.score)}）· 目標仰角 ${r.el}°` + (r.block ? ` · 主要遮擋：${LAYER_NAME[r.block]}` : "") + (r.rain ? " · 有降水" : "");
+      }
+      const sunTxt = r.sun > -6 ? "天還亮" : r.sun > -18 ? "曙暮光" : "全黑";
+      return `<g>${bg}${bar}${lab}<title>${pad(lh)}:00　${tip}（${sunTxt}）</title></g>`;
+    }).join("");
+    // 事件時間標線
+    const t0 = Date.parse(hs[0].t), fi = (evMs - t0) / H;
+    const mark = fi >= 0 && fi <= n - 1 ? `<line x1="${x(fi) + bw / 2}" x2="${x(fi) + bw / 2}" y1="${pt - 6}" y2="${Hh - pb}" class="evline"/><text x="${x(fi) + bw / 2}" y="${pt - 8}" class="evlab">事件</text>` : "";
+    const grid = [0, 50, 100].map((s) => `<line x1="${pl}" x2="${W - pr}" y1="${y(s)}" y2="${y(s)}" class="g"/><text x="${pl - 4}" y="${y(s) + 4}" class="ay">${s}</text>`).join("");
+    const bestTxt = best ? `天黑後最佳時段：<b>${pad(local(Date.parse(best.t)).h)}:00</b>（${best.score}）` : "天黑後目標都不在可觀測的仰角。";
+    return `<div class="night">
+      <p class="hint">當晚逐時晴空指數（台灣時間，${fmtInit(Date.parse(night.init_time))} 起報）· ${bestTxt}</p>
+      <svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="當晚逐時晴空指數">${grid}${cells}${mark}</svg>
+      <p class="legend"><span class="sw sky-d"></span>天還亮 <span class="sw sky-t"></span>曙暮光 <span class="sw sky-n"></span>全黑 · ▾ 目標太低 · 滑過長條看細節</p>
+    </div>`;
+  }
+
   function skyNotes(ev, site, ms) {
     const notes = [];
     const sun = Astro.sunPosition(ms, site.lat, site.lon);
@@ -155,7 +199,8 @@
         why = `還沒進入預報範圍。WN3 只預報 15 天，約 ${fmtTime(ms - FORECAST_SPAN_H * H).replace(/\s?\d\d:\d\d$/, "")} 之後的起報才會涵蓋這個時間。`;
       else if (lh >= 8 && lh < 17) why = "事件時間在白天（只計算台灣時間 17–07 時）。";
       else why = "目前的預報資料沒有涵蓋這個時間（可能需要抓取較新的預報）。";
-      body.innerHTML = `<p class="status">${why}</p>${notesHtml}`;
+      const nt = nightFor(ev, site);
+      body.innerHTML = `<p class="status">${why}</p>${nt ? nightHtml(nt, ms) : ""}${notesHtml}`;
       return;
     }
 
@@ -184,6 +229,7 @@
         ${trendSvg(list)}
         <p class="runs">${list.slice(-6).map((x) => `<span title="提前 ${Math.round(x.lead_h)} 小時">${fmtInit(Date.parse(x.init_time))}：<b>${x.score}</b></span>`).join("")}</p>
       </div>
+      ${nightFor(ev, site) ? nightHtml(nightFor(ev, site), ms) : ""}
       ${notesHtml}`;
   }
 

@@ -1,2 +1,3 @@
 google-cloud-bigquery>=3.25
 tzdata  # Windows 上的時區資料（Linux 不需要，但裝了無妨）
+astropy>=6
