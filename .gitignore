@@ -13,3 +13,6 @@ site/data/nb/
 site/data/event_history.json
 # 本機開發設定
 .claude/
+
+# 管理後端的環境設定（含管理者 email 名單，不公開）
+admin-api/env.yaml

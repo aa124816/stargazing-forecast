@@ -145,11 +145,13 @@ GitHub Pages：**Settings → Pages → Source** 選 **GitHub Actions**（免費
 **增減管理者**：兩個地方都要改。
 
 1. GCP 主控台 → Google Auth Platform → 目標對象 → 測試使用者。
-2. 後端名單（逗號分隔，會整份取代）：
+2. 後端名單：編輯本機的 `admin-api/env.yaml`（不進 git，因為有管理者 email）的 `ALLOWED_EMAILS`（逗號分隔），再套用：
 
 ```powershell
-gcloud run services update stargazing-admin --project=star-observation --region=asia-east1 "--update-env-vars=^@^ALLOWED_EMAILS=a@gmail.com,b@gmail.com"
+gcloud run services update stargazing-admin --project=star-observation --region=asia-east1 --env-vars-file=admin-api/env.yaml
 ```
+
+`env.yaml` 的欄位：`GITHUB_REPO`、`GITHUB_BRANCH`、`GITHUB_SECRET`、`ALLOWED_ORIGINS`、`GOOGLE_CLIENT_ID`、`ALLOWED_EMAILS`（說明見 `admin-api/main.py` 開頭）。不要用 `--update-env-vars` 搭配 `^@^` 分隔符號：在 Windows 上 `^` 會被吃掉，設定會亂掉。
 
 **更換 GitHub 權杖**（fine-grained，只選這個 repo，Contents 與 Actions 讀寫）：
 
@@ -162,7 +164,7 @@ gcloud secrets versions add github-admin-token --project=star-observation --data
 **重新部署後端**：
 
 ```powershell
-gcloud run deploy stargazing-admin --source=admin-api --project=star-observation --region=asia-east1
+gcloud run deploy stargazing-admin --source=admin-api --project=star-observation --region=asia-east1 --env-vars-file=admin-api/env.yaml
 ```
 
 地點範圍限北緯 21–26.5、東經 118–122.5，最多 30 個；事件最多 100 個（`site/admin.js`、`admin-api/main.py`、`scripts/fetch_forecast.py` 要一起改）。
