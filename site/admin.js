@@ -136,7 +136,9 @@
       return;
     }
     $("map").innerHTML = "";
-    map = L.map("map").setView([23.7, 120.9], 7);
+    // 鎖定在允許範圍（外加 1° 邊界）：最小只能縮到看得到全台灣，也拖不出這個範圍
+    const area = L.latLngBounds([[BOUNDS.latMin - 1, BOUNDS.lonMin - 1], [BOUNDS.latMax + 1, BOUNDS.lonMax + 1]]);
+    map = L.map("map", { minZoom: 7, maxBounds: area, maxBoundsViscosity: 1 }).setView([23.7, 120.9], 7);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 15,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',

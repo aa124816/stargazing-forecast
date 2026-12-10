@@ -5,17 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>事件與地點管理</title>
-  <link rel="stylesheet" href="style.css?v=20261210h">
+  <link rel="stylesheet" href="style.css?v=20261211l">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="admin.css?v=20261210h">
+  <link rel="stylesheet" href="admin.css?v=20261211l">
 </head>
 <body>
   <header class="top">
+    <nav class="nav" aria-label="網站導覽"><a href="./">事件預報</a><a href="admin.html" aria-current="page">事件與地點管理</a><a href="usage.html">用量與手動更新</a></nav>
     <div>
       <h1>事件與地點管理</h1>
-      <p class="sub">事件儲存後約 1–2 分鐘，GitHub Actions 會算好晴空指數並更新網站。新增地點後要到<a href="usage.html">用量與手動更新</a>頁按「抓最新預報」才會有該地點的資料。<a href="./">回事件預報</a></p>
+      <p class="sub">事件儲存後約 1–2 分鐘，GitHub Actions 會算好晴空指數並更新網站。新增地點後要到<a href="usage.html">用量與手動更新</a>頁按「抓最新預報」才會有該地點的資料。</p>
     </div>
+    <div id="clockBox"></div>
   </header>
 
   <main>
@@ -94,15 +96,32 @@
         <p class="msg" id="oMsg"></p>
       </details>
 
+      <details class="gen" id="metBox">
+        <summary>自動產生流星雨事件</summary>
+        <div class="form-row">
+          <label>地點<select id="mSite"></select></label>
+          <label>期間<select id="mYears"><option value="1" selected>未來 1 年</option><option value="2">未來 2 年</option><option value="3">未來 3 年</option></select></label>
+          <div class="planets" id="mShowers"></div>
+          <button type="button" id="mList">列出</button>
+        </div>
+        <p class="hint">事件時刻取極大期最接近的那一晚、天黑後（太陽低於 −12°）輻射點最高的時刻，目標是輻射點（赤經赤緯）。流星會出現在整片天空，晴空指數只代表望向輻射點方向的天空。極大期與 ZHR 是國際流星組織（IMO）年曆的近似值，極大時刻可能差數小時。</p>
+        <div class="scroll"><table class="site-table" id="mTable" hidden>
+          <thead><tr><th><input type="checkbox" id="mAll" checked aria-label="全選"></th><th>流星雨</th><th>極大（台灣時間）</th><th>事件時刻</th><th>輻射點高度</th><th>ZHR</th><th>月光</th><th></th></tr></thead>
+          <tbody id="mRows"></tbody>
+        </table></div>
+        <div class="form-row"><button type="button" id="mAdd" hidden>加入勾選的事件</button></div>
+        <p class="msg" id="mMsg"></p>
+      </details>
+
       <div class="admin-layout">
         <form id="evForm" class="add-form ev-form">
           <h3 id="evFormTitle">新增事件</h3>
-          <label>名稱 *<input id="eName" required maxlength="40" placeholder="例：(1234) 小行星掩星、火星衝"></label>
+          <label>名稱 *<input id="eName" required maxlength="40" placeholder="例：火星衝、M42 獵戶座大星雲"></label>
           <label>地點 *<select id="eSite" required></select></label>
           <div class="form-row">
-            <label>日期（台灣時間）*<input id="eDate" type="date" required></label>
-            <label>時刻 *<input id="eTime" type="time" step="1" required></label>
+            <label>觀測夜（當晚的日期）*<input id="eDate" type="date" required></label>
           </div>
+          <p class="hint">事件時刻自動取當晚天黑後目標最高的時刻（方位仰角類型取午夜）；網站會顯示整晚 17–07 時的逐時預報。</p>
           <fieldset class="ttype">
             <legend>目標</legend>
             <label class="check"><input type="radio" name="ttype" value="planet" checked>行星／月亮</label>
@@ -131,7 +150,7 @@
               <label>仰角（°）<input id="eEl" type="number" min="0" max="90" step="0.1"></label>
             </div>
           </div>
-          <label>備註<input id="eNote" maxlength="200" placeholder="例：掩星持續約 3 秒，觀測窗口前後 2 分鐘"></label>
+          <label>備註<input id="eNote" maxlength="200" placeholder="例：帶赤道儀，拍攝星雲"></label>
           <div class="preview" id="ePreview"></div>
           <div class="form-row">
             <button type="submit" id="eSubmit">加入清單</button>
@@ -153,10 +172,11 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="config.js?v=20261210h"></script>
-  <script src="auth.js?v=20261210h"></script>
-  <script src="astro.js?v=20261210h"></script>
-  <script src="admin.js?v=20261210h"></script>
-  <script src="admin-events.js?v=20261210h"></script>
+  <script src="config.js?v=20261211l"></script>
+  <script src="auth.js?v=20261211l"></script>
+  <script src="clock.js?v=20261211l"></script>
+  <script src="astro.js?v=20261211l"></script>
+  <script src="admin.js?v=20261211l"></script>
+  <script src="admin-events.js?v=20261211l"></script>
 </body>
 </html>

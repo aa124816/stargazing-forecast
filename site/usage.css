@@ -8,21 +8,21 @@
 .hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 32px; align-items: center; }
 @media (max-width: 640px) { .hero { grid-template-columns: 1fr; gap: 16px; } }
 .hero .hint { margin: 0; }
-.hero-num { font-size: 64px; font-weight: 700; line-height: 1; margin-top: 6px; }
+.hero-num { font-size: 64px; font-weight: 750; letter-spacing: -.02em; line-height: 1; margin-top: 6px; }
 .hero-num small { font-size: 28px; font-weight: 600; color: var(--muted); margin-left: 2px; }
 .hero-sub { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
 .status { margin: 10px 0 0; font-size: 14px; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; }
 .status .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
-.meter { position: relative; height: 18px; background: #1b2336; border-radius: 9px; }
-.meter .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 9px; background: var(--series); min-width: 4px; }
+.meter { position: relative; height: 18px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; }
+.meter .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 9px; background: linear-gradient(90deg, #4f9be0, var(--series)); min-width: 4px; }
 .meter .stop { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 2px dashed var(--muted); }
 .meter .stop span { position: absolute; top: -20px; left: 0; transform: translateX(-50%); font-size: 11px; color: var(--muted); white-space: nowrap; }
 .meter-wrap { padding-top: 22px; }
 .meter-scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 6px; }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 20px 0 8px; }
-.tile { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.tile { border: 1px solid var(--line); border-radius: var(--radius-s); padding: 12px 14px; background: rgba(10, 15, 28, .55); }
 .tile .label { color: var(--muted); font-size: 12px; }
 .tile .value { font-size: 22px; font-weight: 600; margin-top: 4px; }
 .tile .note { color: var(--muted); font-size: 12px; margin-top: 2px; }

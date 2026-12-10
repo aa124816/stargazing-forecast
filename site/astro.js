@@ -236,6 +236,63 @@
     return out;
   }
 
+  // ---------- 流星雨 ----------
+  // 主要流星雨：極大期的太陽黃經 lam（J2000 分點，度）、極大時的輻射點 ra（時）/dec（度，J2000）、
+  // 每小時天頂流星數 zhr、流星速度 v（km/s）。數值取自國際流星組織（IMO）流星雨年曆與
+  // IAU 流星資料中心的近似值；極大期時刻本身就有數小時的不確定度，ZHR 每年也會變。
+  // major：在管理頁預設勾選。
+  const SHOWERS = [
+    { code: "QUA", name: "象限儀座流星雨", lam: 283.15, ra: 15.33, dec: 49, zhr: 80, v: 41, major: true },
+    { code: "LYR", name: "天琴座流星雨", lam: 32.32, ra: 18.07, dec: 34, zhr: 18, v: 49, major: true },
+    { code: "ETA", name: "寶瓶座η流星雨", lam: 45.5, ra: 22.53, dec: -1, zhr: 50, v: 66, major: true },
+    { code: "SDA", name: "南寶瓶座δ流星雨", lam: 127, ra: 22.67, dec: -16, zhr: 25, v: 41 },
+    { code: "CAP", name: "摩羯座α流星雨", lam: 127, ra: 20.47, dec: -10, zhr: 5, v: 23 },
+    { code: "PER", name: "英仙座流星雨", lam: 140.0, ra: 3.2, dec: 58, zhr: 100, v: 59, major: true },
+    { code: "DRA", name: "天龍座流星雨", lam: 195.4, ra: 17.47, dec: 54, zhr: 10, v: 20 },
+    { code: "STA", name: "南金牛座流星雨", lam: 197, ra: 2.13, dec: 9, zhr: 5, v: 27 },
+    { code: "ORI", name: "獵戶座流星雨", lam: 208, ra: 6.33, dec: 16, zhr: 20, v: 66, major: true },
+    { code: "NTA", name: "北金牛座流星雨", lam: 230, ra: 3.87, dec: 22, zhr: 5, v: 29 },
+    { code: "LEO", name: "獅子座流星雨", lam: 235.27, ra: 10.13, dec: 22, zhr: 15, v: 71, major: true },
+    { code: "GEM", name: "雙子座流星雨", lam: 262.2, ra: 7.47, dec: 33, zhr: 150, v: 35, major: true },
+    { code: "URS", name: "小熊座流星雨", lam: 270.7, ra: 14.47, dec: 76, zhr: 10, v: 33 },
+  ];
+
+  // 太陽黃經（J2000 分點）在 [startMs, endMs) 之間經過 lam 的時刻
+  function solarLongitudeTimes(lam, startMs, endMs) {
+    const f = (ms) => wrap180(geoEclLon("sun", ms) - lam);
+    const out = [];
+    let t0 = startMs, f0 = f(t0);
+    for (let t1 = startMs + dayMs; t1 <= endMs; t1 += dayMs) {
+      const f1 = f(t1);
+      if (f0 < 0 && f1 >= 0 && f1 - f0 < 90) {
+        let a = t0, b = t1;
+        for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (f(m) < 0) a = m; else b = m; }
+        out.push((a + b) / 2);
+      }
+      t0 = t1; f0 = f1;
+    }
+    return out;
+  }
+
+  // nightMidMs（當地午夜）前後 halfHours 小時內、太陽低於 sunMax 度時，目標高度最高的時刻
+  function bestDarkTime(target, nightMidMs, lat, lon, sunMax = -12, halfHours = 7) {
+    let best = null;
+    for (let t = nightMidMs - halfHours * 3600e3; t <= nightMidMs + halfHours * 3600e3; t += 600e3) {
+      if (sunAltitude(t, lat, lon) >= sunMax) continue;
+      const p = targetPosition(target, t, lat, lon);
+      if (p && (!best || p.alt > best.alt)) best = { ms: t, alt: p.alt, az: p.az };
+    }
+    if (!best) return null;
+    // 細修到整分鐘（仍須在天黑的時段內）
+    const m0 = best.ms;
+    for (let t = m0 - 600e3; t <= m0 + 600e3; t += 60e3) {
+      if (Math.abs(t - nightMidMs) > halfHours * 3600e3 || sunAltitude(t, lat, lon) >= sunMax) continue;
+      const p = targetPosition(target, t, lat, lon);
+      if (p && p.alt > best.alt) best = { ms: t, alt: p.alt, az: p.az };
+    }
+    return best;
+  }
+
   // 在 aroundMs 前後 halfHours 小時內，目標高度最高的時刻（上中天）
   function bestTime(target, aroundMs, lat, lon, halfHours = 12) {
     let best = null;
@@ -257,6 +314,6 @@
   global.Astro = {
     sunAltitude, moonAltitude, moonIllumination, sunPosition, moonPosition, separation,
     BODIES, planetRaDecJ2000, precess, equatorialToHorizontal, parseRA, parseDec, targetPosition,
-    OUTER, oppositions, bestTime,
+    OUTER, oppositions, bestTime, SHOWERS, solarLongitudeTimes, bestDarkTime,
   };
 })(window);

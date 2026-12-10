@@ -9,9 +9,11 @@
   const pad = (n) => String(n).padStart(2, "0");
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const local = (ms) => { const d = new Date(ms + TZ); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes(), wd: d.getUTCDay() }; };
-  const fmtTime = (ms) => { const t = local(ms); return `${t.m}/${t.d}（${WEEK[t.wd]}）${pad(t.h)}:${pad(t.mi)}`; };
-  const fmtInit = (ms) => { const t = local(ms); return `${t.m}/${t.d} ${pad(t.h)}:00`; };
+  // 顯示用的時間依使用者選的時制（clock.js，預設 30 小時制）；判斷白天等邏輯仍用 local() 的真實時刻
+  const fmtTime = (ms) => Clock.format(ms);
+  const fmtInit = (ms) => { const t = Clock.parts(ms); return `${t.m}/${t.d} ${pad(t.h)}:00`; };
   const dirName = (az) => COMPASS[Math.round(az / 45) % 8];
+  const PIN = `<svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>`;
 
   const STOPS = [[0, [53, 58, 70]], [25, [75, 85, 104]], [50, [61, 111, 176]], [75, [43, 164, 196]], [100, [95, 224, 162]]];
   function color(score) {
@@ -103,9 +105,9 @@
     let best = null;
     hs.forEach((r) => { if (r.score != null && r.sun <= -12 && (!best || r.score > best.score)) best = r; });
     const cells = hs.map((r, i) => {
-      const t = Date.parse(r.t), lh = local(t).h;
+      const t = Date.parse(r.t), lh = Clock.hour(t);
       const bg = `<rect x="${x(i)}" y="${pt}" width="${bw}" height="${Hh - pt - pb}" class="sky-${dark(r.sun)}"/>`;
-      const lab = i % 2 === 0 ? `<text x="${x(i) + bw / 2}" y="${Hh - pb + 14}" class="ax">${pad(lh)}</text>` : "";
+      const lab = i % 2 === 0 ? `<text x="${x(i) + bw / 2}" y="${Hh - pb + 14}" class="ax">${lh}</text>` : "";
       let bar, tip;
       if (r.score == null) {
         bar = `<text x="${x(i) + bw / 2}" y="${Hh - pb - 6}" class="na">${r.el < 5 ? "▾" : "–"}</text>`;
@@ -117,13 +119,13 @@
         tip = `晴空指數 ${r.score}（${verdict(r.score)}）· 目標仰角 ${r.el}°` + (r.block ? ` · 主要遮擋：${LAYER_NAME[r.block]}` : "") + (r.rain ? " · 有降水" : "");
       }
       const sunTxt = r.sun > -6 ? "天還亮" : r.sun > -18 ? "曙暮光" : "全黑";
-      return `<g>${bg}${bar}${lab}<title>${pad(lh)}:00　${tip}（${sunTxt}）</title></g>`;
+      return `<g>${bg}${bar}${lab}<title>${lh}:00　${tip}（${sunTxt}）</title></g>`;
     }).join("");
     // 事件時間標線
     const t0 = Date.parse(hs[0].t), fi = (evMs - t0) / H;
     const mark = fi >= 0 && fi <= n - 1 ? `<line x1="${x(fi) + bw / 2}" x2="${x(fi) + bw / 2}" y1="${pt - 6}" y2="${Hh - pb}" class="evline"/><text x="${x(fi) + bw / 2}" y="${pt - 8}" class="evlab">事件</text>` : "";
     const grid = [0, 50, 100].map((s) => `<line x1="${pl}" x2="${W - pr}" y1="${y(s)}" y2="${y(s)}" class="g"/><text x="${pl - 4}" y="${y(s) + 4}" class="ay">${s}</text>`).join("");
-    const bestTxt = best ? `天黑後最佳時段：<b>${pad(local(Date.parse(best.t)).h)}:00</b>（${best.score}）` : "天黑後目標都不在可觀測的仰角。";
+    const bestTxt = best ? `天黑後最佳時段：<b>${Clock.hour(Date.parse(best.t))}:00</b>（${best.score}）` : "天黑後目標都不在可觀測的仰角。";
     return `<div class="night">
       <p class="hint">當晚逐時晴空指數（台灣時間，${fmtInit(Date.parse(night.init_time))} 起報）· ${bestTxt}</p>
       <svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="當晚逐時晴空指數">${grid}${cells}${mark}</svg>
@@ -162,7 +164,8 @@
       <header class="ev-head">
         <div>
           <h2>${esc(ev.name)}</h2>
-          <p class="meta">${esc(site ? `${site.name}（${site.elev ?? 0} m）` : `地點 ${ev.site}（找不到）`)} · ${fmtTime(ms)} · <span class="cd">${countdown(ms)}</span></p>
+          <p class="place">${PIN}${site ? `<b>${esc(site.name)}</b>${site.region ? `<span>${esc(site.region)}</span>` : ""}<span>海拔 ${site.elev ?? 0} m</span>` : `<b>地點 ${esc(ev.site)}（找不到）</b>`}</p>
+          <p class="meta"><span class="when">${fmtTime(ms)}</span><span class="cd">${countdown(ms)}</span></p>
         </div>
         <p class="target">${esc(targetLabel(ev.target))}<br><b>${ev.az == null ? "位置待查詢" : `方位 ${Number(ev.az).toFixed(0)}°（${dirName(Number(ev.az))}）· 仰角 ${Number(ev.el).toFixed(0)}°`}</b></p>
       </header>
@@ -193,8 +196,8 @@
       const latest = runs.length ? runs.reduce((a, r) => (Date.parse(r.init_time) > Date.parse(a.init_time) ? r : a)) : null;
       const lh = local(ms).h;
       let why;
-      if (stale || !data.events?.[ev.id]) why = "事件剛新增或修改，GitHub Actions 計算中（約 1–2 分鐘）。若一直沒出現，請到用量頁執行一次「抓最新預報」。";
-      else if (!latest) why = "還沒有預報資料，請到用量頁按「抓最新預報」。";
+      if (stale || !data.events?.[ev.id]) why = "事件剛新增或修改，GitHub Actions 計算中（約 1–2 分鐘）。若一直沒出現，可能要等管理者抓取一次新預報。";
+      else if (!latest) why = "還沒有預報資料，要等管理者抓取一次預報。";
       else if (ms > Date.parse(latest.init_time) + latest.max_hour * H)
         why = `還沒進入預報範圍。WN3 只預報 15 天，約 ${fmtTime(ms - FORECAST_SPAN_H * H).replace(/\s?\d\d:\d\d$/, "")} 之後的起報才會涵蓋這個時間。`;
       else if (lh >= 8 && lh < 17) why = "事件時間在白天（只計算台灣時間 17–07 時）。";
@@ -206,6 +209,8 @@
 
     const last = list[list.length - 1], prev = list[list.length - 2];
     const [r, g, b] = color(last.score);
+    card.style.setProperty("--sc", `rgb(${r},${g},${b})`);
+    card.classList.add("scored");
     const delta = prev ? last.score - prev.score : null;
     const deltaHtml = delta === null ? "" : `<span class="delta ${delta > 0 ? "up" : delta < 0 ? "down" : ""}">比前一筆 ${delta > 0 ? "+" : ""}${delta}</span>`;
     if (last.rain) notes.unshift(["warn", "測站預報有降水，晴空指數已減半。"]);
@@ -213,8 +218,9 @@
 
     body.innerHTML = `
       <div class="score-box">
-        <div class="big" style="color:rgb(${r},${g},${b})">${last.score}</div>
-        <p class="hint">視線晴空指數 · ${verdict(last.score)}</p>
+        <p class="hint label">視線晴空指數</p>
+        <div class="big">${last.score}</div>
+        <p class="verdict">${verdict(last.score)}</p>
         ${deltaHtml}
         <p class="hint small">${fmtInit(Date.parse(last.init_time))} 起報，提前 ${Math.round(last.lead_h)} 小時</p>
       </div>
@@ -240,6 +246,10 @@
       $("upcoming").innerHTML = `<p class="status warn">讀不到資料：${esc(e.message)}</p>`;
       return;
     }
+    await render();
+  }
+
+  async function render() {
     $("demoBanner").hidden = !data.demo;
     const runs = data.runs || [];
     const latest = runs.length ? Math.max(...runs.map((r) => Date.parse(r.init_time))) : null;
@@ -268,5 +278,7 @@
     await Promise.all(jobs);
   }
 
+  Clock.mountToggle($("clockBox"));
+  document.addEventListener("clock:change", () => { if (data) render(); });
   init();
 })();

@@ -3,13 +3,14 @@
   const H = 3600e3, TZ = 8 * H;
   const MAX_EVENTS = 100;
   const COMPASS = ["北", "東北", "東", "東南", "南", "西南", "西", "西北"];
-  const WEEK = "日一二三四五六";
 
   const $ = (id) => document.getElementById(id);
   const A = () => window.Admin;
   const pad = (n) => String(n).padStart(2, "0");
   const dirName = (az) => COMPASS[Math.round(az / 45) % 8];
-  const fmtLocal = (ms) => { const d = new Date(ms + TZ); return `${d.getUTCFullYear()}/${d.getUTCMonth() + 1}/${d.getUTCDate()}（${WEEK[d.getUTCDay()]}）${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}${d.getUTCSeconds() ? ":" + pad(d.getUTCSeconds()) : ""}`; };
+  // 畫面上的時間依使用者選的時制（clock.js，預設 30 小時制）；寫進備註的時間固定用 24 小時制，避免看的人誤會
+  const fmtLocal = (ms) => Clock.format(ms, { year: true, sec: true });
+  const fmtNote = (ms) => Clock.format(ms, { year: true, mode: 24 });
 
   let events = [], savedJson = "", sha = null, editingId = null;
   let hzFound = null; // 最近一次查詢成功的結果 {id, site, time, target, az, el}
@@ -44,6 +45,15 @@
   }
 
   async function save() {
+    // 表單填了東西卻還沒按「加入清單／更新」，儲存時會漏掉，先問一下
+    const pendingName = $("eName").value.trim();
+    if (pendingName || editingId) {
+      const what = editingId ? `「${pendingName || "編輯中的事件"}」的修改` : `「${pendingName}」`;
+      if (confirm(`表單裡${what}還沒加入清單。要先加入再儲存嗎？\n（按「取消」會只儲存清單裡現有的事件）`)) {
+        submit(new Event("submit"));
+        if (editingId || $("eName").value.trim()) return; // 加入失敗（例如還沒查詢 Horizons），訊息已顯示在表單下方
+      }
+    }
     $("evSaveBtn").disabled = true;
     A().msg($("evSaveMsg"), "儲存中…");
     const fixed = refreshPointing();
@@ -72,7 +82,7 @@
   // ---------- 表單 ----------
   function fillSites() {
     const opts = siteList().map((s) => `<option value="${A().esc(s.id)}">${A().esc(s.name)}（${s.elev ?? 0} m）</option>`).join("");
-    for (const id of ["eSite", "oSite"]) {
+    for (const id of ["eSite", "oSite", "mSite"]) {
       const cur = $(id).value;
       $(id).innerHTML = opts;
       if (siteList().some((s) => s.id === cur)) $(id).value = cur;
@@ -81,12 +91,39 @@
 
   const ttype = () => document.querySelector('input[name="ttype"]:checked').value;
 
+  // ---------- 事件時刻 ----------
+  // 觀測夜以「當晚的日期」表示；nightMid 是那一晚的當地午夜。和 scripts/sky.py 的 night_hours 一致：
+  // 中午以前的時刻算前一晚。
+  const DAY = 24 * H;
+  const nightMidOfDate = (y, mo, d) => Date.UTC(y, mo - 1, d + 1) - TZ;
+  const nightMidOfMs = (ms) => (Math.floor((ms + TZ - 12 * H) / DAY) + 1) * DAY - TZ;
+
+  // 自動時刻：當晚天黑後（太陽低於 −12°）目標最高的時刻；整晚都不夠暗就取 17–07 時內最高的時刻
+  function autoTime(target, nightMid, site) {
+    if (target.type === "altaz") return nightMid;
+    const best = Astro.bestDarkTime(target, nightMid, site.lat, site.lon) || Astro.bestDarkTime(target, nightMid, site.lat, site.lon, 90);
+    return best ? Math.round(best.ms / 60e3) * 60e3 : nightMid;
+  }
+
+  // 小行星／彗星：自動時刻要先向 Horizons 查到座標才算得出來，查到前先用當晚午夜
+  function horizonsTime(target, site, nightMid) {
+    if (hzFound && hzFound.id === target.id && hzFound.site === site.id && hzFound.night === nightMid) return Date.parse(hzFound.time);
+    const old = editingId && events.find((x) => x.id === editingId);
+    // 編輯時沒改目標、地點、日期，且存的就是自動時刻，就沿用已查到的結果
+    if (old && old.target?.type === "horizons" && old.target.id === target.id && old.site === site.id && old.target.ra !== undefined) {
+      const t = Date.parse(old.time);
+      const auto = autoTime({ type: "radec", ra: old.target.ra, dec: old.target.dec, epoch: "J2000" }, nightMid, site);
+      if (nightMidOfMs(t) === nightMid && Math.abs(auto - t) <= 5 * 60e3) return t;
+    }
+    return nightMid;
+  }
+
   function readForm() {
     const name = $("eName").value.trim();
     const site = siteOf($("eSite").value);
     const [y, mo, d] = $("eDate").value.split("-").map(Number);
-    const [hh, mi, ss] = ($("eTime").value || "").split(":").map(Number);
-    const ms = y && Number.isFinite(hh) ? Date.UTC(y, mo - 1, d, hh, mi || 0, ss || 0) - TZ : NaN;
+    const nightMid = y ? nightMidOfDate(y, mo, d) : NaN;
+    let ms = NaN;
     let target = null, err = null;
     const type = ttype();
     if (type === "planet") target = { type, body: $("eBody").value };
@@ -107,9 +144,11 @@
       else target = { type, az: az % 360, el };
     }
     if (!site) err = err || "請選擇地點。";
-    if (!Number.isFinite(ms)) err = err || "請輸入日期與時刻。";
+    if (!err && Number.isFinite(nightMid))
+      ms = type === "horizons" ? horizonsTime(target, site, nightMid) : autoTime(target, nightMid, site);
+    if (!Number.isFinite(nightMid)) err = err || "請選擇觀測夜的日期。";
     const pos = !err && target && type !== "horizons" ? Astro.targetPosition(target, ms, site.lat, site.lon) : null;
-    return { name, site, ms, target, pos, err };
+    return { name, site, ms, nightMid, target, pos, err };
   }
 
   // 編輯 horizons 事件時，目標、地點、時間都沒改就沿用已查到的座標
@@ -123,6 +162,11 @@
     return old;
   }
 
+  function timeLine(f) {
+    const how = f.target?.type === "altaz" ? "當晚午夜" : "當晚天黑後目標最高";
+    return `事件時刻：<b>${Clock.format(f.ms, { year: true, sec: true })}</b>（${how}）`;
+  }
+
   function preview() {
     const f = readForm();
     const box = $("ePreview");
@@ -130,22 +174,20 @@
       const old = keptHorizons(f);
       if (old && old.az != null) {
         const warn = old.el <= 0 ? `<p class="warn">這個時刻目標在地平線下。</p>` : old.el < 15 ? `<p class="warn">仰角很低，大氣消光強，雲量判斷也較不準。</p>` : "";
-        box.innerHTML = `<p class="ok-line">✓ JPL Horizons 找到：<b>${A().esc(old.target.hz_name || old.target.id)}</b><br><b>方位 ${Number(old.az).toFixed(1)}°（${dirName(old.az)}）· 仰角 ${Number(old.el).toFixed(1)}°</b><br>赤經 ${Number(old.target.ra).toFixed(3)} h、赤緯 ${Number(old.target.dec).toFixed(2)}°（J2000）</p>${warn}`;
+        box.innerHTML = `<p class="ok-line">✓ JPL Horizons 找到：<b>${A().esc(old.target.hz_name || old.target.id)}</b><br>${timeLine(f)}<br><b>方位 ${Number(old.az).toFixed(1)}°（${dirName(old.az)}）· 仰角 ${Number(old.el).toFixed(1)}°</b><br>赤經 ${Number(old.target.ra).toFixed(3)} h、赤緯 ${Number(old.target.dec).toFixed(2)}°（J2000）</p>${warn}`;
       } else if (!box.querySelector(".hz-cands")) {
         box.innerHTML = `<p>按「查詢 JPL Horizons」確認找得到「${A().esc(f.target.id)}」。</p>`;
       }
       return f;
     }
     if (f.err || !f.pos) { box.innerHTML = f.err && ($("eDate").value || $("eRa").value || $("eAz").value) ? `<p class="warn">${A().esc(f.err)}</p>` : ""; return f; }
-    const lines = [`<b>方位 ${f.pos.az.toFixed(1)}°（${dirName(f.pos.az)}）· 仰角 ${f.pos.alt.toFixed(1)}°</b>`];
+    const lines = [timeLine(f), `<b>方位 ${f.pos.az.toFixed(1)}°（${dirName(f.pos.az)}）· 仰角 ${f.pos.alt.toFixed(1)}°</b>`];
     if (f.pos.ra !== undefined) lines.push(`當日赤經 ${f.pos.ra.toFixed(3)} h、赤緯 ${f.pos.dec.toFixed(2)}°`);
     const warn = [];
     if (f.pos.alt <= 0) warn.push("目標在地平線下。");
     else if (f.pos.alt < 15) warn.push("仰角很低，大氣消光強，雲量判斷也較不準。");
     const sun = Astro.sunPosition(f.ms, f.site.lat, f.site.lon);
     if (sun.alt > -12) warn.push(`太陽高度 ${sun.alt.toFixed(0)}°，${sun.alt > 0 ? "是白天" : "天還沒全黑"}。`);
-    const lh = new Date(f.ms + TZ).getUTCHours();
-    if (lh >= 8 && lh < 17) warn.push("台灣時間 08–17 時沒有存周圍格點資料，算不出視線雲量。");
     if (f.ms < Date.now()) warn.push("這個時間已經過去了。");
     box.innerHTML = `<p>${lines.join("<br>")}</p>${warn.map((w) => `<p class="warn">${w}</p>`).join("")}`;
     return f;
@@ -160,9 +202,17 @@
     $("eHzBtn").disabled = true;
     box.innerHTML = `<p>正在向 JPL Horizons 查詢「${A().esc(req.id)}」…（通常幾秒鐘）</p>`;
     try {
-      const r = await A().api("/api/horizons", { method: "POST", body: JSON.stringify(req) });
+      let r = await A().api("/api/horizons", { method: "POST", body: JSON.stringify(req) });
       if (r.ok) {
-        hzFound = { ...req, az: r.az, el: r.el,
+        // 用查到的座標算當晚最高的時刻，再查一次那個時刻的位置
+        const best = autoTime({ type: "radec", ra: r.ra, dec: r.dec, epoch: "J2000" }, f.nightMid, f.site);
+        if (isoOf(best) !== req.time) {
+          req.time = isoOf(best);
+          r = await A().api("/api/horizons", { method: "POST", body: JSON.stringify(req) });
+        }
+      }
+      if (r.ok) {
+        hzFound = { ...req, night: f.nightMid, az: r.az, el: r.el,
           target: { type: "horizons", id: req.id, resolved_for: r.resolved_for, hz_name: r.name, ra: r.ra, dec: r.dec, epoch: "J2000" } };
         preview();
       } else {
@@ -187,7 +237,7 @@
     if (f.err || (!f.pos && !isHz)) return A().msg($("evFormMsg"), f.err || "無法計算目標位置。", "err");
     if (!editingId && events.length >= MAX_EVENTS) return A().msg($("evFormMsg"), `最多 ${MAX_EVENTS} 個事件，請先刪除舊的。`, "err");
     const kept = isHz ? keptHorizons(f) : null;
-    if (isHz && (!kept || kept.az == null)) return A().msg($("evFormMsg"), "請先按「查詢 JPL Horizons」，確認找得到這個天體（地點、日期、時刻改過也要重新查詢）。", "err");
+    if (isHz && (!kept || kept.az == null)) return A().msg($("evFormMsg"), "請先按「查詢 JPL Horizons」，確認找得到這個天體（地點或日期改過也要重新查詢）。", "err");
     const ev = {
       id: editingId || `e-${Date.now().toString(36)}`,
       name: f.name, site: f.site.id,
@@ -220,11 +270,11 @@
     const ev = events.find((x) => x.id === id);
     if (!ev) return;
     editingId = id;
-    const d = new Date(Date.parse(ev.time) + TZ);
+    const evMs = Date.parse(ev.time);
+    const nightMid = nightMidOfMs(evMs), nd = new Date(nightMid + TZ - DAY);
     $("eName").value = ev.name;
     $("eSite").value = ev.site;
-    $("eDate").value = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-    $("eTime").value = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+    $("eDate").value = `${nd.getUTCFullYear()}-${pad(nd.getUTCMonth() + 1)}-${pad(nd.getUTCDate())}`;
     const t = ev.target || { type: "altaz", az: ev.az, el: ev.el };
     document.querySelector(`input[name="ttype"][value="${t.type}"]`).checked = true;
     if (t.type === "planet") $("eBody").value = t.body;
@@ -290,7 +340,7 @@
             id, name: `${Astro.BODIES[body]}衝`, site: site.id,
             time: new Date(best.ms).toISOString().replace(/\.\d{3}Z$/, "Z"),
             target, az: Math.round(best.az * 100) / 100, el: Math.round(best.alt * 100) / 100,
-            note: `衝：${fmtLocal(o.ms)}（誤差約 ±2 小時），距地球 ${o.dist.toFixed(2)} AU；事件時刻取當晚${Astro.BODIES[body]}最高的時刻。`,
+            note: `衝：${fmtNote(o.ms)}（誤差約 ±2 小時），距地球 ${o.dist.toFixed(2)} AU；事件時刻取當晚${Astro.BODIES[body]}最高的時刻。`,
           },
           oppMs: o.ms, dist: o.dist, dark: sun.alt < -12,
           exists: events.some((e) => e.id === id),
@@ -316,6 +366,70 @@
     picked.forEach((c) => { if (!events.some((e) => e.id === c.ev.id)) events.push(c.ev); });
     listOppositions();
     A().msg($("oMsg"), `已加入 ${picked.length} 個行星衝事件，記得按「儲存」。`, "ok");
+    render();
+  }
+
+  // ---------- 自動產生流星雨 ----------
+  let metCandidates = [];
+
+  function listShowers() {
+    const site = siteOf($("mSite").value);
+    const codes = [...document.querySelectorAll("#mShowers input:checked")].map((x) => x.value);
+    if (!site) return A().msg($("mMsg"), "請選擇地點。", "err");
+    if (!codes.length) return A().msg($("mMsg"), "請至少勾一個流星雨。", "err");
+    const start = Date.now(), end = start + Number($("mYears").value) * 365.25 * DAY;
+    metCandidates = [];
+    for (const sh of Astro.SHOWERS.filter((s) => codes.includes(s.code))) {
+      for (let peak of Astro.solarLongitudeTimes(sh.lam, start, end)) {
+        peak = Math.round(peak / 60e3) * 60e3;
+        // 極大時刻最接近的當地午夜，代表「那一晚」
+        const nightMid = Math.round((peak + TZ) / DAY) * DAY - TZ;
+        const target = { type: "radec", ra: sh.ra, dec: sh.dec, epoch: "J2000" };
+        const best = Astro.bestDarkTime(target, nightMid, site.lat, site.lon);
+        if (!best) continue;
+        const ms = Math.round(best.ms / 60e3) * 60e3;
+        const pos = Astro.targetPosition(target, ms, site.lat, site.lon);
+        const ill = Astro.moonIllumination(ms).fraction;
+        const moonAlt = Astro.moonAltitude(ms, site.lat, site.lon);
+        const night = new Date(nightMid + TZ - DAY); // 「X 日晚上」的 X
+        const ymd = `${night.getUTCFullYear()}${pad(night.getUTCMonth() + 1)}${pad(night.getUTCDate())}`;
+        const id = `met-${sh.code.toLowerCase()}-${ymd}-${site.id}`;
+        const moonText = moonAlt > 0 ? `月亮在天上，亮度 ${Math.round(ill * 100)}%` : `月亮在地平線下`;
+        metCandidates.push({
+          ev: {
+            id, name: sh.name, site: site.id,
+            time: isoOf(ms),
+            target, az: Math.round(pos.az * 100) / 100, el: Math.round(pos.alt * 100) / 100,
+            note: `極大：${fmtNote(peak)}（可能差數小時），ZHR 約 ${sh.zhr}、流星速度 ${sh.v} km/s；事件時刻取當晚天黑後輻射點最高的時刻（${moonText}）。指數代表望向輻射點方向的天空。`,
+          },
+          sh, peakMs: peak, moonUp: moonAlt > 0, ill,
+          exists: events.some((e) => e.id === id),
+        });
+      }
+    }
+    metCandidates.sort((a, b) => a.peakMs - b.peakMs);
+    $("mRows").innerHTML = metCandidates.map((c, i) => {
+      const low = c.ev.el < 20;
+      const moon = c.moonUp ? `${Math.round(c.ill * 100)}%${c.ill > 0.5 ? "（干擾）" : ""}` : "不在天上";
+      return `<tr class="${c.exists ? "past" : ""}">
+        <td><input type="checkbox" data-i="${i}" ${c.exists ? "disabled" : low ? "" : "checked"}></td>
+        <td>${A().esc(c.sh.name)}</td><td>${fmtLocal(c.peakMs)}</td><td>${fmtLocal(Date.parse(c.ev.time))}</td>
+        <td>${c.ev.el.toFixed(0)}°${low ? "（偏低）" : ""}</td><td>${c.sh.zhr}</td><td>${moon}</td>
+        <td>${c.exists ? "已在清單" : ""}</td></tr>`;
+    }).join("") || `<tr><td colspan="8" class="hint">這段期間沒有勾選的流星雨。</td></tr>`;
+    $("mTable").hidden = false;
+    $("mAdd").hidden = !metCandidates.some((c) => !c.exists);
+    $("mAll").checked = true;
+    A().msg($("mMsg"), `找到 ${metCandidates.length} 個流星雨極大期${metCandidates.some((c) => c.exists) ? "（灰色為已在清單中）" : ""}。輻射點偏低的預設不勾。`);
+  }
+
+  function addShowers() {
+    const picked = [...document.querySelectorAll("#mRows input:checked:not(:disabled)")].map((x) => metCandidates[Number(x.dataset.i)]);
+    if (!picked.length) return A().msg($("mMsg"), "沒有勾選任何事件。", "err");
+    if (events.length + picked.length > MAX_EVENTS) return A().msg($("mMsg"), `超過 ${MAX_EVENTS} 個事件上限，請少勾幾個或先刪除舊事件。`, "err");
+    picked.forEach((c) => { if (!events.some((e) => e.id === c.ev.id)) events.push(c.ev); });
+    listShowers();
+    A().msg($("mMsg"), `已加入 ${picked.length} 個流星雨事件，記得按「儲存」。`, "ok");
     render();
   }
 
@@ -345,9 +459,20 @@
   // ---------- 啟動 ----------
   $("eBody").innerHTML = Object.entries(Astro.BODIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
   $("oPlanets").innerHTML = Astro.OUTER.map((b) => `<label class="check"><input type="checkbox" value="${b}" checked>${Astro.BODIES[b]}</label>`).join("");
+  Clock.mountToggle($("clockBox"));
+  document.addEventListener("clock:change", () => {
+    if ($("evEditor").hidden) return;
+    render();
+    if (!$("oTable").hidden) listOppositions();
+    if (!$("mTable").hidden) listShowers();
+  });
   $("oList").onclick = listOppositions;
   $("oAdd").onclick = addOppositions;
   $("oAll").onchange = (e) => document.querySelectorAll("#oRows input:not(:disabled)").forEach((x) => (x.checked = e.target.checked));
+  $("mShowers").innerHTML = Astro.SHOWERS.map((s) => `<label class="check"><input type="checkbox" value="${s.code}" ${s.major ? "checked" : ""}>${s.name}</label>`).join("");
+  $("mList").onclick = listShowers;
+  $("mAdd").onclick = addShowers;
+  $("mAll").onchange = (e) => document.querySelectorAll("#mRows input:not(:disabled)").forEach((x) => (x.checked = e.target.checked));
   document.querySelectorAll('input[name="ttype"]').forEach((r) => (r.onchange = () => { showPane(); preview(); }));
   $("evForm").addEventListener("input", preview);
   $("eHzBtn").onclick = () => lookupHorizons();

@@ -1,86 +1,120 @@
-a { color: var(--accent); }
-.ev-list { display: grid; gap: 16px; }
+/* 首頁：事件卡片 */
+.ev-list { display: grid; gap: 18px; }
 
 .ev {
-  background: color-mix(in srgb, var(--panel) 88%, transparent);
-  border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px;
+  --sc: var(--line-2); /* 晴空指數的顏色，算好後由 events.js 設定 */
+  position: relative; overflow: hidden;
+  background: linear-gradient(180deg, rgba(20, 28, 48, .94), rgba(14, 20, 35, .94));
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px 18px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 12px 32px rgba(0, 0, 0, .28);
 }
-.ev-head { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; align-items: start; margin-bottom: 14px; }
-.ev-head h2 { font-size: 19px; }
-.ev-head .meta { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
-.ev-head .cd { color: var(--text); }
-.ev-head .target { margin: 0; text-align: right; font-size: 13px; color: var(--muted); }
+/* 左側色條：一眼看出這個事件的晴空程度 */
+.ev::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--sc); opacity: .9;
+}
+.ev.scored { background: radial-gradient(90% 120% at 0% 0%, color-mix(in srgb, var(--sc) 9%, transparent), transparent 55%), linear-gradient(180deg, rgba(20, 28, 48, .94), rgba(14, 20, 35, .94)); }
+
+.ev-head { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+.ev-head h2 { font-size: 20px; letter-spacing: .01em; }
+.ev-head .meta { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.ev-head .meta .when { color: var(--text); font-weight: 600; }
+.ev-head .meta .cd {
+  padding: 1px 9px; border-radius: 999px; font-size: 12px;
+  background: rgba(124, 196, 255, .12); color: #b3dcff; border: 1px solid rgba(124, 196, 255, .22);
+}
+.ev-head .place {
+  margin: 8px 0 0; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+  padding: 4px 12px 4px 8px; border-radius: 999px; font-size: 14px;
+  background: rgba(111, 224, 168, .1); border: 1px solid rgba(111, 224, 168, .28); color: var(--muted);
+}
+.ev-head .place b { color: #c9f5de; font-weight: 600; }
+.ev-head .place span { font-size: 12px; }
+.ev-head .place span + span::before, .ev-head .place b + span::before { content: "·"; margin-right: 10px; color: var(--faint); }
+.ev-head .place .pin { width: 15px; height: 15px; fill: var(--good); flex: none; }
+.ev-head .target {
+  margin: 0; text-align: right; font-size: 13px; color: var(--muted);
+  padding: 8px 12px; border-radius: var(--radius-s); background: var(--panel-2); border: 1px solid var(--line);
+}
 .ev-head .target b { color: var(--text); font-weight: 600; }
 
 .ev-body {
-  display: grid; gap: 14px 28px; align-items: start;
-  grid-template-columns: minmax(150px, auto) minmax(240px, 1.3fr) minmax(240px, 1fr);
-  grid-template-areas: "score facts history" "night night night" "notes notes notes" "links links links";
+  display: grid; gap: 18px 28px; align-items: start;
+  grid-template-columns: minmax(150px, auto) minmax(220px, 1.2fr) minmax(240px, 1fr);
+  grid-template-areas: "score facts history" "night night night" "notes notes notes";
 }
 @media (max-width: 900px) {
-  .ev-body { grid-template-columns: minmax(130px, auto) minmax(0, 1fr); grid-template-areas: "score facts" "history history" "night night" "notes notes" "links links"; }
+  .ev-body { grid-template-columns: minmax(130px, auto) minmax(0, 1fr); grid-template-areas: "score facts" "history history" "night night" "notes notes"; }
 }
 @media (max-width: 560px) {
-  .ev-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "score" "facts" "history" "night" "notes" "links"; }
-  .ev-head .target { text-align: left; }
+  .ev { padding: 16px 16px 14px; }
+  .ev-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "score" "facts" "history" "night" "notes"; }
+  .ev-head .target { text-align: left; width: 100%; }
 }
 .ev-body > .status, .ev-body > .hint { grid-column: 1 / -1; }
-.score-box { grid-area: score; }
-.facts { grid-area: facts; min-width: 0; }
-.history { grid-area: history; min-width: 0; }
-.ev-body .notes { grid-area: notes; margin: 0; }
-.ev-body .links { grid-area: links; margin: 0; font-size: 14px; }
 
-.big { font-size: 60px; font-weight: 700; line-height: 1; }
-.score-box .hint { margin: 6px 0 0; }
-.score-box .small { font-size: 12px; }
-.delta { display: inline-block; margin-top: 6px; font-size: 13px; padding: 1px 8px; border-radius: 10px; background: #1b2336; color: var(--muted); }
-.delta.up { color: #6fe0a8; }
+/* 晴空指數 */
+.score-box { grid-area: score; }
+.score-box .label { margin: 0 0 2px; font-size: 12px; letter-spacing: .04em; }
+.big { font-size: 64px; font-weight: 750; line-height: 1; color: var(--sc); letter-spacing: -.02em; text-shadow: 0 0 28px color-mix(in srgb, var(--sc) 35%, transparent); }
+.verdict {
+  display: inline-block; margin: 8px 0 0; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  color: var(--sc); background: color-mix(in srgb, var(--sc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--sc) 35%, transparent);
+}
+.score-box .hint { margin: 8px 0 0; }
+.score-box .small { font-size: 12px; color: var(--faint); }
+.delta { display: inline-block; margin: 8px 0 0 6px; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); }
+.delta.up { color: var(--good); }
 .delta.down { color: #ff9a8a; }
 
-.lbar { display: grid; grid-template-columns: 34px 1fr 40px; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; }
-.lbar .na { grid-column: 2 / 4; color: var(--muted); font-size: 12px; }
-.lbar .track, .spread .track { height: 10px; background: #1b2336; border-radius: 5px; overflow: hidden; position: relative; display: block; }
-.lbar .fill { display: block; height: 100%; border-radius: 5px; }
-.facts dl { margin: 12px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
+/* 天頂晴空、主要遮擋 */
+.facts { grid-area: facts; min-width: 0; }
+.facts dl { margin: 18px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; font-size: 14px; }
 .facts dt { color: var(--muted); }
-.facts dd { margin: 0; }
-.spread { display: grid; gap: 4px; }
-.spread .track { width: 100%; max-width: 220px; }
-.spread .range { position: absolute; top: 0; height: 100%; background: rgba(201, 211, 230, .3); }
-.spread .mark { position: absolute; top: -2px; width: 3px; height: 14px; margin-left: -1px; background: #e4e8f2; border-radius: 1px; }
+.facts dd { margin: 0; font-weight: 500; }
 
-.history .hint { margin: 0 0 4px; }
-svg.trend { width: 100%; max-width: 320px; height: 70px; display: block; background: #0d1322; border-radius: 8px; }
-svg.trend .mid { stroke: #2a3450; stroke-dasharray: 3 3; }
-.runs { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+/* 各次起報 */
+.history { grid-area: history; min-width: 0; }
+.history .hint { margin: 0 0 6px; }
+svg.trend { width: 100%; max-width: 340px; height: 70px; display: block; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s); }
+svg.trend .mid { stroke: #27314b; stroke-dasharray: 3 3; }
+.runs { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .runs b { color: var(--text); }
 
-.notes { padding-left: 18px; font-size: 13px; color: var(--muted); }
-.notes li { margin: 3px 0; }
+/* 備註 */
+.notes { list-style: none; padding: 12px 0 0; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
+.notes li { margin: 4px 0; padding-left: 18px; position: relative; }
+.notes li::before { content: ""; position: absolute; left: 4px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--faint); }
 .notes li.warn { color: var(--warn); }
-.status { margin: 0; color: var(--muted); font-size: 14px; }
-.status.warn { color: var(--warn); }
+.notes li.warn::before { background: var(--warn); }
+.ev-body .notes { grid-area: notes; margin: 0; }
+.status { margin: 0; color: var(--muted); font-size: 14px; padding: 10px 14px; border-radius: var(--radius-s); background: var(--panel-2); border: 1px dashed var(--line-2); }
+.status.warn { color: var(--warn); border-color: rgba(242, 193, 78, .35); }
 
-details#pastBox { border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; }
+/* 已結束 */
+details#pastBox { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 20px; background: rgba(15, 21, 37, .6); }
 details#pastBox summary { cursor: pointer; color: var(--muted); }
-details#pastBox[open] summary { margin-bottom: 12px; }
+details#pastBox[open] summary { margin-bottom: 14px; }
+details#pastBox .ev { opacity: .85; }
 
 footer .legal { font-size: 12px; opacity: .85; }
 
+/* 整晚逐時長條圖 */
 .ev-body .night { grid-area: night; min-width: 0; }
 .ev-body > .status ~ .night { grid-column: 1 / -1; grid-area: auto; }
-.night .hint { margin: 0 0 6px; }
-.night svg { width: 100%; height: auto; display: block; background: #0d1322; border-radius: 8px; }
-.night text { fill: #9fb3d6; font-size: 11px; text-anchor: middle; }
-.night text.v { fill: #e6ecf8; font-size: 11px; }
-.night text.ay { text-anchor: end; font-size: 10px; }
-.night text.na { fill: #7f8fb0; font-size: 13px; }
-.night text.evlab { fill: #ffd27a; font-size: 10px; }
-.night .g { stroke: #2a3450; stroke-dasharray: 3 3; }
+.night .hint { margin: 0 0 8px; }
+.night .hint b { color: var(--text); }
+.night svg { width: 100%; height: auto; display: block; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.night text { fill: #8fa2c6; font-size: 11px; text-anchor: middle; }
+.night text.v { fill: #eef2fa; font-size: 11px; font-weight: 600; }
+.night text.ay { text-anchor: end; font-size: 10px; fill: var(--faint); }
+.night text.na { fill: #5f6a83; font-size: 12px; }
+.night text.evlab { fill: #ffd27a; font-size: 10px; font-weight: 600; }
+.night .g { stroke: #222c45; stroke-dasharray: 3 3; }
 .night .evline { stroke: #ffd27a; stroke-width: 1.5; stroke-dasharray: 4 3; }
-.night .sky-d, .legend .sky-d { fill: #1b2540; background: #1b2540; }
-.night .sky-t, .legend .sky-t { fill: #141b2f; background: #141b2f; }
-.night .sky-n, .legend .sky-n { fill: #0d1322; background: #0d1322; }
-.night .legend { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
-.legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid #2a3450; vertical-align: -2px; margin-left: 6px; }
+.night g:hover rect[rx] { filter: brightness(1.2); }
+/* 天空亮度：白天、曙暮光、全黑 */
+.night .sky-d, .legend .sky-d { fill: #1e2946; background: #1e2946; }
+.night .sky-t, .legend .sky-t { fill: #131b31; background: #131b31; }
+.night .sky-n, .legend .sky-n { fill: #0a0f1c; background: #0a0f1c; }
+.night .legend { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+.legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid #3a4666; vertical-align: -2px; margin-left: 6px; }
