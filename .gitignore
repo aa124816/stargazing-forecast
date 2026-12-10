@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+# 避免不小心 commit 服務帳號金鑰
+*-key.json
+*credentials*.json
+service-account*.json
+application_default_credentials.json
+# WN3 原始資料：依 WN3 條款不可公開散布，只存在本機與 GitHub Actions 快取
+raw/
+site/data/forecast.json
+site/data/nb/
+site/data/event_history.json
+# 本機開發設定
+.claude/

@@ -1,0 +1,4 @@
+[
+  {"id":"e-sample-jupiter","name":"範例：木星","site":"ntnu-science","time":"2026-12-12T18:00:00Z","target":{"type":"planet","body":"jupiter"},"az":101.88,"el":53.66,"note":"測試用範例，可在管理頁刪除"},
+  {"id":"e-sample-m42","name":"範例：M42 獵戶座大星雲","site":"hehuan","time":"2026-12-13T15:00:00Z","target":{"type":"radec","ra":5.588056,"dec":-5.391111,"epoch":"J2000"},"az":150.78,"el":56.82,"note":"測試用範例，可在管理頁刪除"}
+]

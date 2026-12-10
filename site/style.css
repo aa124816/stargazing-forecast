@@ -1,0 +1,95 @@
+:root {
+  --bg: #0b0f19;
+  --panel: #121829;
+  --line: #222b40;
+  --text: #e4e8f2;
+  --muted: #8b95ab;
+  --accent: #7cc4ff;
+  --warn: #f2c14e;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at top, #16203a 0%, var(--bg) 60%) fixed;
+  color: var(--text);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.top {
+  display: flex; flex-wrap: wrap; gap: 16px; align-items: end; justify-content: space-between;
+  padding: 28px clamp(16px, 4vw, 48px) 12px;
+}
+h1 { margin: 0; font-size: 26px; letter-spacing: .02em; }
+h2 { margin: 0; font-size: 18px; }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+select, button {
+  background: var(--panel); color: var(--text); border: 1px solid var(--line);
+  border-radius: 8px; padding: 6px 10px; font: inherit; cursor: pointer;
+}
+button:hover, select:hover { border-color: var(--accent); }
+.run-pick { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+
+.banner {
+  margin: 0 clamp(16px, 4vw, 48px) 8px; padding: 10px 14px; border-radius: 10px;
+  background: #3a2f10; border: 1px solid #6b5518; color: #ffe3a3; font-size: 14px;
+}
+
+main { padding: 0 clamp(16px, 4vw, 48px) 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+
+section {
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px;
+}
+.sec-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.hint { margin: 0; color: var(--muted); font-size: 13px; }
+.night-nav { display: flex; gap: 6px; }
+
+.scroll { overflow-x: auto; }
+
+table.grid { border-collapse: separate; border-spacing: 3px; min-width: 100%; }
+.grid th { font-weight: 500; color: var(--muted); font-size: 12px; padding: 2px 4px; white-space: nowrap; }
+.grid th.site { text-align: left; color: var(--text); font-size: 14px; padding-right: 10px; min-width: 120px; }
+.grid th.site small { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
+.grid td.cell {
+  min-width: 46px; height: 40px; text-align: center; border-radius: 6px;
+  font-size: 13px; font-weight: 600; cursor: pointer; position: relative;
+  transition: transform .08s, box-shadow .08s;
+}
+.grid td.cell:hover { transform: scale(1.06); box-shadow: 0 0 0 2px var(--accent); z-index: 1; }
+.grid td.cell.sel { box-shadow: 0 0 0 2px #fff; }
+.grid td.cell.nodata { background: transparent; border: 1px dashed var(--line); color: var(--muted); cursor: default; font-weight: 400; }
+.grid td.cell.twilight { opacity: .55; }
+.grid td.cell small { display: block; font-size: 10px; font-weight: 400; opacity: .8; }
+.grid th.best::after { content: " ★"; color: var(--warn); }
+
+.grid tr.sky td { height: 22px; font-size: 11px; text-align: center; border-radius: 4px; color: var(--muted); }
+.grid tr.sky th { font-size: 11px; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 12px; font-size: 12px; color: var(--muted); }
+.legend .bar { width: 180px; height: 10px; border-radius: 5px; }
+.legend .chip { display: inline-block; width: 14px; height: 10px; border-radius: 3px; vertical-align: middle; margin-right: 4px; }
+
+.detail h3 { margin: 0 0 4px; font-size: 17px; }
+.detail .when { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+.detail .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; }
+.detail dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
+.detail dt { color: var(--muted); }
+.detail dd { margin: 0; }
+.big { font-size: 40px; font-weight: 700; line-height: 1; }
+.cloudbar { display: grid; grid-template-columns: 34px 1fr 40px; gap: 8px; align-items: center; font-size: 13px; margin: 6px 0; }
+.cloudbar .track { height: 10px; background: #1b2336; border-radius: 5px; overflow: hidden; position: relative; }
+.cloudbar .fill { height: 100%; background: #c9d3e6; border-radius: 5px; }
+.cloudbar .range { position: absolute; top: 0; height: 100%; background: rgba(201, 211, 230, .25); }
+
+footer { padding: 0 clamp(16px, 4vw, 48px) 32px; color: var(--muted); font-size: 12px; }
+footer p { margin: 4px 0; }
+
+@media (max-width: 600px) {
+  .grid td.cell { min-width: 38px; height: 36px; font-size: 12px; }
+  .grid th.site { min-width: 90px; font-size: 13px; }
+}

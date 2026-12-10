@@ -1,0 +1,265 @@
+{
+ "updated_at": "2026-12-10T06:52:20Z",
+ "month": "2026-12",
+ "billing_tz": "America/Los_Angeles",
+ "scope": "project",
+ "free_bytes": 1099511627776,
+ "quota_stop": 0.9,
+ "used_bytes": 516947968,
+ "app_bytes": 516947968,
+ "other_bytes": 0,
+ "avg_fetch_bytes": 460324864,
+ "days": [
+  {
+   "date": "2026-12-01",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-02",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-03",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-04",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-05",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-06",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-07",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-08",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-09",
+   "bytes": 516947968,
+   "app_bytes": 516947968,
+   "jobs": 8
+  },
+  {
+   "date": "2026-12-10",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-11",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-12",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-13",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-14",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-15",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-16",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-17",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-18",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-19",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-20",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-21",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-22",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-23",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-24",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-25",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-26",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-27",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-28",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-29",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-30",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  },
+  {
+   "date": "2026-12-31",
+   "bytes": 0,
+   "app_bytes": 0,
+   "jobs": 0
+  }
+ ],
+ "recent": [
+  {
+   "time": "2026-12-10T06:52:15Z",
+   "bytes": 0,
+   "cache": false,
+   "app": true,
+   "step": "usage"
+  },
+  {
+   "time": "2026-12-10T06:52:05Z",
+   "bytes": 16777216,
+   "cache": false,
+   "app": true,
+   "step": "discover"
+  },
+  {
+   "time": "2026-12-10T06:23:53Z",
+   "bytes": 0,
+   "cache": false,
+   "app": true,
+   "step": "usage"
+  },
+  {
+   "time": "2026-12-10T06:23:50Z",
+   "bytes": 0,
+   "cache": false,
+   "app": true,
+   "step": "usage"
+  },
+  {
+   "time": "2026-12-10T06:22:15Z",
+   "bytes": 460324864,
+   "cache": false,
+   "app": true,
+   "step": "fetch"
+  },
+  {
+   "time": "2026-12-10T06:22:06Z",
+   "bytes": 16777216,
+   "cache": false,
+   "app": true,
+   "step": "discover"
+  },
+  {
+   "time": "2026-12-10T06:08:59Z",
+   "bytes": 12582912,
+   "cache": false,
+   "app": true,
+   "step": "probe"
+  },
+  {
+   "time": "2026-12-10T06:07:10Z",
+   "bytes": 10485760,
+   "cache": false,
+   "app": true,
+   "step": "probe"
+  },
+  {
+   "time": "2026-12-10T06:06:23Z",
+   "bytes": 0,
+   "cache": false,
+   "app": true,
+   "step": "probe"
+  }
+ ]
+}

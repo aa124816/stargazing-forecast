@@ -1,0 +1,193 @@
+name: 更新預報並部署
+
+# 不自動排程，避免消耗 BigQuery 免費額度。
+# 從 GitHub Actions 頁面，或從網站的用量儀表板（usage.html）手動觸發。
+#
+# WN3 未來時間的原始資料依其條款不可公開散布：原始資料放在 raw/（不進 git），
+# 用 GitHub Actions 快取保存（只有 workflow 讀得到）；repo 與網站只放衍生結果
+# site/data/events_forecast.json。
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "要做什麼"
+        type: choice
+        options:
+          - fetch   # 抓新預報（沒有新起報時只花很少的查詢量），再更新用量
+          - usage   # 只更新用量統計（約 10 MB 查詢量）
+          - deploy  # 只查 JPL Horizons、用快取的原始資料重算事件並部署，不查 BigQuery
+        default: fetch
+      force:
+        description: "即使沒有新預報、或用量已接近上限也照樣抓取"
+        type: boolean
+        default: false
+  # 推送網頁、事件或地點清單時重算事件並部署，不查詢 BigQuery
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "sites.json"
+      - "scripts/**"
+      - ".github/workflows/update.yml"
+
+permissions:
+  contents: write   # commit 更新後的資料
+  pages: write
+  id-token: write   # Workload Identity Federation 與 Pages 部署都需要
+
+concurrency:
+  group: update-forecast
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode != 'deploy'
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: 取回原始資料快取
+        uses: actions/cache/restore@v4
+        with:
+          path: raw
+          key: wn3-raw-${{ github.run_id }}
+          restore-keys: wn3-raw-
+
+      # 小行星／彗星事件：向 JPL Horizons 查還沒查過的座標（不用 BigQuery）
+      - name: 查詢 JPL Horizons
+        continue-on-error: true
+        run: python scripts/resolve_horizons.py
+
+      # 驗證方式二擇一：設定了 Repository variable GCP_WIF_PROVIDER 就用 Workload Identity Federation，
+      # 否則用 Secret GCP_SA_KEY（服務帳號 JSON 金鑰）。
+      - name: GCP 驗證（Workload Identity Federation）
+        if: vars.GCP_WIF_PROVIDER != ''
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: GCP 驗證（服務帳號金鑰）
+        if: vars.GCP_WIF_PROVIDER == ''
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: 抓取預報
+        if: inputs.mode == 'fetch'
+        env:
+          WN_TABLE: ${{ vars.WN_TABLE }}
+          GCP_PROJECT: ${{ vars.GCP_PROJECT }}
+          KEEP_RUNS: ${{ vars.KEEP_RUNS || '2' }}
+          MAX_HOURS: ${{ vars.MAX_HOURS || '360' }}
+          INIT_HOURS: ${{ vars.INIT_HOURS || '0,6,12,18' }}
+          QUOTA_STOP: ${{ vars.QUOTA_STOP || '0.9' }}
+        # 改了 sites.json 時，程式會發現舊資料的地點對不上而自動重抓
+        run: |
+          if [ "${{ inputs.force }}" = "true" ]; then
+            python scripts/fetch_forecast.py --force
+          else
+            python scripts/fetch_forecast.py
+          fi
+
+      - name: 保存原始資料快取
+        if: inputs.mode == 'fetch' && hashFiles('raw/forecast.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: raw
+          key: wn3-raw-${{ github.run_id }}
+
+      # 抓取失敗（例如額度保護擋下）時也照樣更新用量
+      - name: 更新用量統計
+        if: always()
+        env:
+          GCP_PROJECT: ${{ vars.GCP_PROJECT }}
+          BQ_REGION: ${{ vars.BQ_REGION || 'us' }}
+          QUOTA_STOP: ${{ vars.QUOTA_STOP || '0.9' }}
+        run: python scripts/update_usage.py
+
+      - name: Commit 新資料
+        id: commit
+        if: always()
+        run: |
+          git add -A site/data site/events.json
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "資料沒有變動"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "更新資料（${{ inputs.mode }}） $(date -u +%Y-%m-%dT%H:%MZ)"
+            # 管理者可能在執行期間改了事件或地點，先 rebase 再推
+            git pull --rebase origin main
+            git push origin HEAD:main
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # 推送（例如管理頁儲存了事件）時：向 JPL Horizons 查小行星／彗星座標，
+  # 再用快取的原始資料算新事件的晴空指數，結果寫回 repo。不查 BigQuery。
+  # 用 GITHUB_TOKEN 推的 commit 不會再觸發 workflow，所以不會無限循環。
+  events:
+    if: github.event_name == 'push' || inputs.mode == 'deploy'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 取回原始資料快取
+        uses: actions/cache/restore@v4
+        with:
+          path: raw
+          key: wn3-raw-none
+          restore-keys: wn3-raw-
+      - name: 查詢 JPL Horizons
+        continue-on-error: true
+        run: python scripts/resolve_horizons.py
+      - name: 重算事件
+        run: python scripts/fetch_forecast.py --events-only
+      - name: Commit 結果
+        run: |
+          git add site/events.json site/data/events_forecast.json
+          if git diff --cached --quiet; then
+            echo "沒有需要寫回的結果"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "事件：寫入座標與晴空指數"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+
+  deploy:
+    needs: [fetch, events]
+    # 要設定 Repository variable ENABLE_PAGES=true 才會部署。
+    if: always() && vars.ENABLE_PAGES == 'true' && (github.event_name == 'push' || inputs.mode == 'deploy' || needs.fetch.outputs.changed == 'true')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main   # 拿到剛 commit 的資料
+      - name: 確認網站沒有原始資料
+        run: |
+          if [ -e site/data/forecast.json ] || [ -d site/data/nb ] || [ -e site/data/event_history.json ]; then
+            echo "site/ 裡有 WN3 原始資料，停止部署"; exit 1
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

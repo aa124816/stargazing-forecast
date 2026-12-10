@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>BigQuery 用量</title>
+  <link rel="stylesheet" href="style.css?v=20261210d">
+  <link rel="stylesheet" href="admin.css?v=20261210d">
+  <link rel="stylesheet" href="usage.css?v=20261210d">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>BigQuery 用量</h1>
+      <p class="sub"><span id="meta">載入中…</span> · <a href="./">回預報頁</a></p>
+    </div>
+  </header>
+
+  <div class="banner" id="demoBanner" hidden>目前顯示的是<strong>測試用假資料</strong>。第一次在 GitHub Actions 執行後會換成實際用量。</div>
+
+  <main>
+    <section>
+      <div class="hero">
+        <div>
+          <p class="hint" id="monthLabel">本月免費額度</p>
+          <div class="hero-num"><span id="usedPct">–</span><small>%</small></div>
+          <p class="hero-sub" id="usedAbs"></p>
+          <p class="status" id="status"></p>
+        </div>
+        <div class="meter-wrap">
+          <div class="meter" id="meter" role="img">
+            <div class="fill" id="meterFill"></div>
+            <div class="stop" id="meterStop"><span>抓取保護線</span></div>
+          </div>
+          <div class="meter-scale"><span>0</span><span>1 TiB</span></div>
+        </div>
+      </div>
+      <div class="tiles" id="tiles"></div>
+      <p class="hint" id="scopeNote"></p>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <h2 id="chartTitle">每日查詢計費量</h2>
+        <p class="hint">太平洋時間的日期（Google 帳單以此計算月份）。滑過長條看數值。</p>
+      </div>
+      <div class="chart" id="chart"></div>
+      <details class="tableview">
+        <summary>以表格檢視</summary>
+        <table class="site-table" id="dayTable"></table>
+      </details>
+    </section>
+
+    <section>
+      <div class="sec-head"><h2>手動更新</h2></div>
+      <p class="hint">需要有這個 repo 寫入權限的 fine-grained token，權限要包含 <strong>Actions：Read and write</strong>（觸發 workflow）。與地點管理頁共用登入。</p>
+      <div class="form-row">
+        <label>Repo<input id="repo" placeholder="帳號/repo 名稱" autocomplete="off"></label>
+        <label>分支<input id="branch" value="main" autocomplete="off"></label>
+        <label class="grow">權杖<input id="token" type="password" placeholder="github_pat_..." autocomplete="off"></label>
+      </div>
+      <div class="form-row">
+        <button id="fetchBtn" class="primary">抓最新預報</button>
+        <button id="usageBtn">只更新用量（約 10 MB）</button>
+        <label class="check"><input id="force" type="checkbox">強制（忽略額度保護與「沒有新預報」）</label>
+      </div>
+      <p class="msg" id="runMsg"></p>
+      <table class="site-table" id="runs" hidden></table>
+    </section>
+
+    <section>
+      <div class="sec-head"><h2>最近的查詢</h2></div>
+      <div class="scroll"><table class="site-table" id="recent"></table></div>
+    </section>
+  </main>
+
+  <footer>
+    <p>資料來自 BigQuery 的 INFORMATION_SCHEMA.JOBS，在每次執行 workflow 時更新，不是即時數字。BigQuery 每月前 1 TiB 的查詢免費，額度以<strong>帳單帳戶</strong>計算：同一帳單帳戶下其他專案的用量也會算進去，但這裡只看得到本專案。</p>
+  </footer>
+
+  <script src="usage.js?v=20261210d"></script>
+</body>
+</html>

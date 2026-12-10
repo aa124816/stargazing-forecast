@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>事件與地點管理</title>
+  <link rel="stylesheet" href="style.css?v=20261210d">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="admin.css?v=20261210d">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>事件與地點管理</h1>
+      <p class="sub">事件儲存後約 1–2 分鐘，GitHub Actions 會算好晴空指數並更新網站。新增地點後要到<a href="usage.html">用量與手動更新</a>頁按「抓最新預報」才會有該地點的資料。<a href="./">回事件預報</a></p>
+    </div>
+  </header>
+
+  <main>
+    <section id="loginBox">
+      <div class="sec-head"><h2>登入</h2></div>
+      <p class="hint">需要對這個 repo 有寫入權限的 GitHub fine-grained personal access token（權限：Contents 讀寫）。權杖只存在你的瀏覽器，直接送到 GitHub API。</p>
+      <div class="form-row">
+        <label>Repo<input id="repo" placeholder="帳號/repo 名稱" autocomplete="off"></label>
+        <label>分支<input id="branch" value="main" autocomplete="off"></label>
+        <label class="grow">權杖<input id="token" type="password" placeholder="github_pat_..." autocomplete="off"></label>
+      </div>
+      <div class="form-row">
+        <label class="check"><input id="remember" type="checkbox">在這台電腦記住權杖</label>
+        <button id="loginBtn" class="primary">登入並讀取</button>
+        <button id="logoutBtn" hidden>登出</button>
+      </div>
+      <p class="msg" id="loginMsg"></p>
+    </section>
+
+    <section id="editor" hidden>
+      <div class="sec-head">
+        <h2>地點清單 <small id="count"></small></h2>
+        <div class="actions">
+          <span class="dirty" id="dirty" hidden>有未儲存的變更</span>
+          <button id="saveBtn" class="primary" disabled>儲存到 GitHub</button>
+        </div>
+      </div>
+
+      <div class="admin-layout">
+        <div>
+          <div id="map"><p class="hint map-fallback">地圖載入中…（載入失敗時仍可直接輸入經緯度）</p></div>
+          <p class="hint">在地圖上點一下即可填入經緯度。允許範圍：北緯 <span id="latRange"></span>，東經 <span id="lonRange"></span>。</p>
+        </div>
+
+        <form id="addForm" class="add-form">
+          <h3>新增地點</h3>
+          <label>名稱 *<input id="fName" required maxlength="30" placeholder="例：大雪山 230 林道"></label>
+          <label>地區<input id="fRegion" maxlength="30" placeholder="例：台中和平"></label>
+          <div class="form-row">
+            <label>緯度 *<input id="fLat" required type="number" step="0.0001" placeholder="24.2800"></label>
+            <label>經度 *<input id="fLon" required type="number" step="0.0001" placeholder="121.0300"></label>
+          </div>
+          <label>海拔（m）*<input id="fElev" required type="number" step="1" min="0" max="4000" placeholder="例：2600（用來判斷哪些雲層在腳下）"></label>
+          <button type="submit">加入清單</button>
+          <p class="msg" id="formMsg"></p>
+        </form>
+      </div>
+
+      <div class="scroll">
+        <table class="site-table">
+          <thead><tr><th>名稱</th><th>地區</th><th>緯度</th><th>經度</th><th>海拔</th><th>id</th><th></th></tr></thead>
+          <tbody id="siteRows"></tbody>
+        </table>
+      </div>
+      <p class="msg" id="saveMsg"></p>
+    </section>
+
+    <section id="evEditor" hidden>
+      <div class="sec-head">
+        <h2>事件清單 <small id="evCount"></small></h2>
+        <div class="actions">
+          <span class="dirty" id="evDirty" hidden>有未儲存的變更</span>
+          <button id="evSaveBtn" class="primary" disabled>儲存到 GitHub</button>
+        </div>
+      </div>
+
+      <details class="gen" id="oppBox">
+        <summary>自動產生行星衝事件</summary>
+        <div class="form-row">
+          <label>地點<select id="oSite"></select></label>
+          <label>期間<select id="oYears"><option value="1">未來 1 年</option><option value="2">未來 2 年</option><option value="3" selected>未來 3 年</option><option value="5">未來 5 年</option></select></label>
+          <div class="planets" id="oPlanets"></div>
+          <button type="button" id="oList">列出</button>
+        </div>
+        <p class="hint">事件時刻取衝日當晚行星最高（上中天）的時刻。衝的時刻用近似軌道計算，誤差約 ±2 小時，不影響是哪一晚。</p>
+        <div class="scroll"><table class="site-table" id="oTable" hidden>
+          <thead><tr><th><input type="checkbox" id="oAll" checked aria-label="全選"></th><th>行星</th><th>衝（台灣時間）</th><th>事件時刻</th><th>高度</th><th>距離</th><th></th></tr></thead>
+          <tbody id="oRows"></tbody>
+        </table></div>
+        <div class="form-row"><button type="button" id="oAdd" hidden>加入勾選的事件</button></div>
+        <p class="msg" id="oMsg"></p>
+      </details>
+
+      <div class="admin-layout">
+        <form id="evForm" class="add-form ev-form">
+          <h3 id="evFormTitle">新增事件</h3>
+          <label>名稱 *<input id="eName" required maxlength="40" placeholder="例：(1234) 小行星掩星、火星衝"></label>
+          <label>地點 *<select id="eSite" required></select></label>
+          <div class="form-row">
+            <label>日期（台灣時間）*<input id="eDate" type="date" required></label>
+            <label>時刻 *<input id="eTime" type="time" step="1" required></label>
+          </div>
+          <fieldset class="ttype">
+            <legend>目標</legend>
+            <label class="check"><input type="radio" name="ttype" value="planet" checked>行星／月亮</label>
+            <label class="check"><input type="radio" name="ttype" value="horizons">小行星／彗星（JPL Horizons）</label>
+            <label class="check"><input type="radio" name="ttype" value="radec">赤經赤緯</label>
+            <label class="check"><input type="radio" name="ttype" value="altaz">方位仰角</label>
+          </fieldset>
+          <div class="tpane" data-type="planet"><label>天體<select id="eBody"></select></label></div>
+          <div class="tpane" data-type="horizons" hidden>
+            <label>編號或名稱<input id="eHz" maxlength="40" placeholder="例：433、Eros、2024 YR4、C/2023 A3、12P"></label>
+            <p class="hint">瀏覽器不能直接連 JPL Horizons，座標會在儲存後由 GitHub Actions 查詢並寫回（約 1–2 分鐘，不花 BigQuery 額度）。本機可執行 <code>python scripts/resolve_horizons.py</code>。</p>
+          </div>
+          <div class="tpane" data-type="radec" hidden>
+            <div class="form-row">
+              <label>赤經（時）<input id="eRa" placeholder="5:35:17.3 或 5.588"></label>
+              <label>赤緯（度）<input id="eDec" placeholder="-5:23:28 或 -5.391"></label>
+            </div>
+            <label>座標曆元<select id="eEpoch"><option value="J2000">J2000（星表、掩星預報通常是這個）</option><option value="date">當日（apparent）</option></select></label>
+          </div>
+          <div class="tpane" data-type="altaz" hidden>
+            <div class="form-row">
+              <label>方位角（°，北 0、東 90）<input id="eAz" type="number" min="0" max="360" step="0.1"></label>
+              <label>仰角（°）<input id="eEl" type="number" min="0" max="90" step="0.1"></label>
+            </div>
+          </div>
+          <label>備註<input id="eNote" maxlength="200" placeholder="例：掩星持續約 3 秒，觀測窗口前後 2 分鐘"></label>
+          <div class="preview" id="ePreview"></div>
+          <div class="form-row">
+            <button type="submit" id="eSubmit">加入清單</button>
+            <button type="button" id="eCancel" hidden>取消編輯</button>
+          </div>
+          <p class="msg" id="evFormMsg"></p>
+        </form>
+
+        <div class="scroll">
+          <table class="site-table">
+            <thead><tr><th>時間（台灣）</th><th>名稱</th><th>地點</th><th>目標</th><th>方位／仰角</th><th></th></tr></thead>
+            <tbody id="evRows"></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="msg" id="evSaveMsg"></p>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="astro.js?v=20261210d"></script>
+  <script src="admin.js?v=20261210d"></script>
+  <script src="admin-events.js?v=20261210d"></script>
+</body>
+</html>
