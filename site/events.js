@@ -110,7 +110,17 @@
   }
   const OFF_NAME = { "-2": "事件前 2 晚", "-1": "事件前 1 晚", 0: "事件當晚", 1: "事件後 1 晚", 2: "事件後 2 晚" };
 
-  function nightPanel(nights, evMs, off) {
+  // 第 off 晚的事件時刻：當晚用設定的時刻；其他晚依同樣的規則重算（天黑後、太陽低於 −12°，目標最高的時刻）
+  function nightTime(ev, site, evMs, off) {
+    if (off === 0) return evMs;
+    const t = ev.target;
+    if (!t || t.type === "altaz" || (t.type === "horizons" && t.ra == null)) return evMs + off * 24 * H;
+    const mid = nightStart(evMs, off) + 7 * H; // 那晚的當地午夜
+    const best = Astro.bestDarkTime(t, mid, site.lat, site.lon) || Astro.bestDarkTime(t, mid, site.lat, site.lon, 90);
+    return best ? Math.round(best.ms / 60e3) * 60e3 : evMs + off * 24 * H;
+  }
+
+  function nightPanel(nights, evMs, off, markMs) {
     const n = nights[off];
     const date = Clock.format(nightStart(evMs, off), { mode: 24 }).replace(/\d\d:\d\d$/, "");
     const nav = `<div class="night-nav">
@@ -119,14 +129,14 @@
         <button type="button" class="nav next" data-off="${off + 1}" ${off >= OFFSETS[OFFSETS.length - 1] ? "disabled" : ""} aria-label="後一晚">▶</button>
       </div>`;
     if (!n) return nav + `<p class="hint">這晚沒有逐時預報（超出預報範圍、已經過去，或目標整晚太低）。</p>`;
-    return nav + nightHtml(n, evMs, off);
+    return nav + nightHtml(n, markMs, off);
   }
 
-  function mountNights(body, nights, evMs) {
+  function mountNights(body, nights, ev, site, evMs) {
     const box = body.querySelector(".night");
     if (!box) return;
     const show = (off) => {
-      box.innerHTML = nightPanel(nights, evMs, off);
+      box.innerHTML = nightPanel(nights, evMs, off, nightTime(ev, site, evMs, off));
       box.querySelectorAll("button.nav").forEach((b) => (b.onclick = () => show(Number(b.dataset.off))));
     };
     show(0);
@@ -134,7 +144,7 @@
 
   function nightHtml(night, evMs, off = 0) {
     const hs = night.hours, n = hs.length;
-    const W = 600, Hh = 150, pl = 26, pr = 6, pt = 18, pb = 34;
+    const W = 600, Hh = 162, pl = 26, pr = 6, pt = 30, pb = 34;
     const bw = (W - pl - pr) / n;
     const x = (i) => pl + i * bw;
     const y = (s) => pt + (1 - s / 100) * (Hh - pt - pb);
@@ -159,17 +169,24 @@
       return `<g>${bg}${bar}${lab}<title>${lh}:00　${tip}（${sunTxt}）</title></g>`;
     }).join("");
     // 事件時間標線
-    const markMs = evMs + off * 24 * H, hm = Clock.format(markMs).replace(/^.*）/, "");
+    const markMs = evMs, hm = Clock.format(markMs).replace(/^.*）/, "");
     const t0 = Date.parse(hs[0].t), fi = (markMs - t0) / H;
     const cls = off === 0 ? "evline" : "evline same", lcls = off === 0 ? "evlab" : "evlab same";
-    const mark = fi >= 0 && fi <= n - 1 ? `<line x1="${x(fi) + bw / 2}" x2="${x(fi) + bw / 2}" y1="${pt - 6}" y2="${Hh - pb}" class="${cls}"><title>${off === 0 ? "事件時刻" : "與事件相同的時刻"} ${Clock.format(markMs, { week: false })}</title></line><text x="${x(fi) + bw / 2}" y="${pt - 8}" class="${lcls}" style="text-anchor:${fi < 1 ? "start" : fi > n - 2 ? "end" : "middle"}">${off === 0 ? "事件" : "同時刻"} ${hm}</text>` : "";
+    const lx = x(fi) + bw / 2, anchor = fi < 1 ? "start" : fi > n - 2 ? "end" : "middle";
+    const what = off === 0 ? "事件時刻" : "這晚的對應時刻（天黑後目標最高）";
+    const mark = fi >= 0 && fi <= n - 1 ? `<line x1="${lx}" x2="${lx}" y1="${pt - 4}" y2="${Hh - pb}" class="${cls}"><title>${what} ${Clock.format(markMs, { week: false })}</title></line>` +
+      `<text y="${pt - 18}" class="${lcls}" style="text-anchor:${anchor}"><tspan x="${lx}">${off === 0 ? "事件" : "對應時刻"}</tspan><tspan x="${lx}" dy="11">${hm}</tspan></text>` : "";
     const grid = [0, 50, 100].map((s) => `<line x1="${pl}" x2="${W - pr}" y1="${y(s)}" y2="${y(s)}" class="g"/><text x="${pl - 4}" y="${y(s) + 4}" class="ay">${s}</text>`).join("");
+    const at = hs.findIndex((r, i) => i + 1 < n && Date.parse(r.t) <= markMs && markMs < Date.parse(hs[i + 1].t));
+    const sAt = at >= 0 && hs[at].score != null && hs[at + 1].score != null
+      ? Math.round(hs[at].score + (hs[at + 1].score - hs[at].score) * (markMs - Date.parse(hs[at].t)) / H) : null;
+    const markTxt = off === 0 ? "" : `這晚的對應時刻 <b>${hm}</b>（天黑後目標最高）${sAt != null ? `約 <b>${sAt}</b> 分` : ""} · `;
     const bestTxt = best ? `天黑後最佳時段：<b>${Clock.hour(Date.parse(best.t))}:00</b>（${best.score}）` : "天黑後目標都不在可觀測的仰角。";
     return `
-      <p class="hint">逐時晴空指數（台灣時間，${fmtInit(Date.parse(night.init_time))} 起報）· ${bestTxt}</p>
+      <p class="hint">逐時晴空指數（台灣時間，${fmtInit(Date.parse(night.init_time))} 起報）· ${markTxt}${bestTxt}</p>
       <svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${OFF_NAME[off]}逐時晴空指數">${grid}${cells}${mark}</svg>
-      <p class="legend"><span class="sw-line"></span>事件時刻 <span class="sw-line same"></span>其他晚的同一時刻 <span class="sw sky-d"></span>天還亮 <span class="sw sky-t"></span>曙暮光 <span class="sw sky-n"></span>全黑 · ▾ 目標太低 · 滑過長條看細節</p>
-      <p class="legend">黃色虛線是這個事件設定的時刻，上方的大數字與「各次起報」都是這個時刻的預報；按 ◀ ▶ 可看事件前後各兩晚，比較改期的機會。背景深淺是天色：太陽高於 −6° 為天還亮，−6° 到 −18° 為曙暮光，低於 −18° 為全黑。</p>`;
+      <p class="legend"><span class="sw-line"></span>事件時刻 <span class="sw-line same"></span>其他晚的對應時刻 <span class="sw sky-d"></span>天還亮 <span class="sw sky-t"></span>曙暮光 <span class="sw sky-n"></span>全黑 · ▾ 目標太低 · 滑過長條看細節</p>
+      <p class="legend">黃色虛線是這個事件設定的時刻，上方的大數字與「各次起報」都是這個時刻的預報；按 ◀ ▶ 可看事件前後各兩晚：灰色虛線是依同樣規則重算的那晚時刻（天黑、太陽低於 −12° 後目標最高；固定方位的事件取同一鐘點），方便比較改期的機會。背景深淺是天色：太陽高於 −6° 為天還亮，−6° 到 −18° 為曙暮光，低於 −18° 為全黑。</p>`;
   }
 
   function skyNotes(ev, site, ms) {
@@ -243,7 +260,7 @@
       else why = "目前的預報資料沒有涵蓋這個時間（可能需要抓取較新的預報）。";
       const nts = nightsFor(ev, site);
       body.innerHTML = `<p class="status">${why}</p>${nts ? `<div class="night"></div>` : ""}${notesHtml}`;
-      if (nts) mountNights(body, nts, ms);
+      if (nts) mountNights(body, nts, ev, site, ms);
       return;
     }
 
@@ -278,7 +295,7 @@
       ${nightsFor(ev, site) ? `<div class="night"></div>` : ""}
       ${notesHtml}`;
     const nts = nightsFor(ev, site);
-    if (nts) mountNights(body, nts, ms);
+    if (nts) mountNights(body, nts, ev, site, ms);
   }
 
   async function init() {
