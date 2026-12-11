@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>天文事件雲量預報</title>
-  <link rel="stylesheet" href="style.css?v=20261211m">
-  <link rel="stylesheet" href="events.css?v=20261211m">
+  <link rel="stylesheet" href="style.css?v=20261211o">
+  <link rel="stylesheet" href="events.css?v=20261211o">
 </head>
 <body>
   <header class="top">
@@ -29,13 +29,13 @@
   </main>
 
   <footer>
-    <p>視線晴空指數：依目標的方位與仰角，算出視線穿過低雲（0–2 km）、中雲（2–6.5 km）、高雲（6.5–12 km）時經過的格點雲量，晴空指數 = (1−低)(1−中)(1−高) × 100；測站海拔以下的雲層不計，測站有降水時減半。事件時刻落在整點之間時，取前後兩小時內插。時間皆為台灣時間（UTC+8）。</p>
+    <p>視線晴空指數：依目標的方位與仰角，算出視線穿過低雲（0–2 km）、中雲（2–6.5 km）、高雲（6.5–12 km）時經過的格點雲量，晴空指數 = (1−低)(1−中)(1−高) × 100（行星、月亮等明亮目標透過薄卷雲通常還看得到，高雲只算一半：(1−0.5×高)，此為經驗值）；測站海拔以下的雲層不計，測站有降水時減半。事件時刻落在整點之間時，取前後兩小時內插。時間皆為台灣時間（UTC+8）。</p>
     <p><strong>個人非營利專案，不是中央氣象署或任何氣象機關的產品，也未經其背書。</strong>本站的晴空指數是實驗性模式資料的衍生結果，僅供參考，不能取代官方天氣預報與警報。</p>
     <p class="legal" lang="en">Forecast data: Google DeepMind WeatherNext 3, accessed via Google BigQuery. © 2024-6 Google LLC, whose machine learning models were used to create the experimental data made available under the following licence terms <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" style="color:inherit">https://storage.googleapis.com/weathernext-public/terms-of-use.pdf</a>. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</p>
   </footer>
 
-  <script src="clock.js?v=20261211m"></script>
-  <script src="astro.js?v=20261211m"></script>
-  <script src="events.js?v=20261211m"></script>
+  <script src="clock.js?v=20261211o"></script>
+  <script src="astro.js?v=20261211o"></script>
+  <script src="events.js?v=20261211o"></script>
 </body>
 </html>

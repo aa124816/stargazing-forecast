@@ -19,10 +19,10 @@ TW = timezone(timedelta(hours=8))
 NIGHT_START, NIGHT_END = 17, 7  # 台灣時間 17 時到隔天 07 時（與原始資料保存範圍一致）
 
 
-def night_hours(time_iso: str) -> list[datetime]:
-    """事件所在那一晚的整點（UTC）。事件在中午前就算前一晚。"""
+def night_hours(time_iso: str, offset: int = 0) -> list[datetime]:
+    """事件所在那一晚（offset 晚之後；負數為之前）的整點（UTC）。事件在中午前就算前一晚。"""
     t = datetime.fromisoformat(time_iso.replace("Z", "+00:00")).astimezone(TW)
-    day = t.date() if t.hour >= 12 else t.date() - timedelta(days=1)
+    day = (t.date() if t.hour >= 12 else t.date() - timedelta(days=1)) + timedelta(days=offset)
     start = datetime(day.year, day.month, day.day, NIGHT_START, tzinfo=TW)
     n = 24 - NIGHT_START + NIGHT_END
     return [(start + timedelta(hours=i)).astimezone(timezone.utc) for i in range(n + 1)]

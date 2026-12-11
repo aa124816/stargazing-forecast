@@ -120,3 +120,11 @@ footer .legal { font-size: 12px; opacity: .85; }
 .legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid #3a4666; vertical-align: -2px; margin-left: 6px; }
 .legend .sw-line { display: inline-block; width: 0; height: 13px; border-left: 2px dashed #ffd27a; vertical-align: -2px; margin: 0 4px 0 2px; }
 .night .legend + .legend { margin-top: 4px; }
+.night-nav { display: flex; align-items: center; justify-content: flex-start; gap: 10px; margin: 0 0 6px; flex-wrap: nowrap; }
+.night-nav .night-title { font-size: 14px; white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.night-nav button.nav { flex: 0 0 auto; width: auto; min-width: 34px; height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid #3a4666; background: #121a2e; color: #e6ecf8; cursor: pointer; font-size: 13px; }
+.night-nav button.nav:hover:not(:disabled) { border-color: #ffd27a; color: #ffd27a; }
+.night-nav button.nav:disabled { opacity: .35; cursor: default; }
+.night .evline.same { stroke: #9fb3d6; }
+.night text.evlab.same { fill: #9fb3d6; }
+.legend .sw-line.same { border-left-color: #9fb3d6; }

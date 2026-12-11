@@ -268,8 +268,17 @@ def _value_at(arr: list, slot) -> float | None:
     return a + (b - a) * w
 
 
-def line_of_sight(site: dict, nb_run: dict, ms: float, az: float, el: float) -> dict | None:
-    """回傳 {score, l, m, h}（0~100）；時間不在資料內或仰角太低回傳 None。"""
+# 明亮目標（行星、月亮）透過薄卷雲通常還看得到，高雲只算一半；其他目標三層同權重。
+# 0.5 是經驗值，不是文獻值（WN3 只有雲量，沒有雲的光學厚度）。
+HIGH_WEIGHT_BRIGHT = 0.5
+
+
+def high_weight(ev: dict) -> float:
+    return HIGH_WEIGHT_BRIGHT if (ev.get("target") or {}).get("type") == "planet" else 1.0
+
+
+def line_of_sight(site: dict, nb_run: dict, ms: float, az: float, el: float, hw: float = 1.0) -> dict | None:
+    """回傳 {score, l, m, h}（0~100）；時間不在資料內或仰角太低回傳 None。hw：高雲權重。"""
     slot = _time_slot(nb_run["init_time"], nb_run["hours"], ms)
     if slot is None or el < MIN_EL:
         return None
@@ -291,7 +300,7 @@ def line_of_sight(site: dict, nb_run: dict, ms: float, az: float, el: float) -> 
         value = sum(vals) / len(vals) if vals else None
         out[k] = None if value is None else _jsround(value)
         if value is not None:
-            clear *= 1 - value / 100
+            clear *= 1 - (hw if k == "h" else 1.0) * value / 100
             any_data = True
     out["score"] = _jsround(clear * 100) if any_data else None
     return out
@@ -305,10 +314,13 @@ def _series_at(run: dict, site_id: str, key: str, ms: float) -> float | None:
     return None if slot is None else _value_at(ser[key], slot)
 
 
-def _night_curve(ev: dict, site: dict, run: dict, nb: dict) -> dict | None:
+NIGHT_OFFSETS = range(-2, 3)  # 事件當晚，以及前後各兩晚
+
+
+def _night_curve(ev: dict, site: dict, run: dict, nb: dict, offset: int = 0) -> dict | None:
     """用一筆起報算事件當晚逐時的晴空指數；目標每小時依當時位置重算視線。"""
     import sky  # astropy 較重，只在需要時載入
-    utc = sky.night_hours(ev["time"])
+    utc = sky.night_hours(ev["time"], offset)
     fixed = (float(ev["az"]), float(ev["el"]))
     target = ev.get("target") or {}
     pos, sun = sky.positions(target if target.get("type") != "altaz" else {}, site, utc, fixed)
@@ -316,7 +328,7 @@ def _night_curve(ev: dict, site: dict, run: dict, nb: dict) -> dict | None:
     for t, (az, el), sa in zip(utc, pos, sun):
         ms = t.timestamp() * 1000
         rec = {"t": iso(t), "el": _jsround(el), "sun": _jsround(sa), "score": None, "block": None, "rain": False}
-        los = line_of_sight(site, nb, ms, az, el)
+        los = line_of_sight(site, nb, ms, az, el, high_weight(ev))
         if los and los["score"] is not None:
             tp = _series_at(run, site["id"], "tp", ms)
             layers = {k: los[k] for k in ("l", "m", "h") if los[k] is not None}
@@ -326,7 +338,7 @@ def _night_curve(ev: dict, site: dict, run: dict, nb: dict) -> dict | None:
             rec["block"] = top if top and layers[top] >= BLOCK_MIN else None
             any_score = True
         hours.append(rec)
-    return {"init_time": run["init_time"], "hours": hours} if any_score else None
+    return {"offset": offset, "init_time": run["init_time"], "hours": hours} if any_score else None
 
 
 def update_event_history(sites: list[dict], runs: list[dict], nb_runs: dict[str, dict[str, dict]], demo: bool = False) -> None:
@@ -338,7 +350,8 @@ def update_event_history(sites: list[dict], runs: list[dict], nb_runs: dict[str,
     每筆紀錄只有：晴空指數 score、天頂晴空 zenith（都是三層雲量合成的單一數字，
     無法反推原始雲量）、主要遮擋的雲層 block（l/m/h 或 null，不含數值）、
     是否有降水 rain（布林）。不放各層雲量、總雲量、系集範圍、降水量等原始數值。
-    night：最新起報對當晚 17–07 時逐時的同樣欄位，外加目標仰角 el 與太陽仰角 sun（天文計算）。
+    nights：事件當晚與前後各兩晚（offset −2…2），各用最新起報算 17–07 時逐時的同樣欄位，
+    外加目標仰角 el 與太陽仰角 sun（天文計算）。
     """
     events = load_events()
     old = {}
@@ -355,6 +368,8 @@ def update_event_history(sites: list[dict], runs: list[dict], nb_runs: dict[str,
         if not site or ev["_ms"] < now_ms - HISTORY_KEEP_DAYS * 86400e3:
             continue
         sig = f"{ev['site']}|{ev['time']}|{float(ev['az']):.2f}|{float(ev['el']):.2f}|{site['lat']}|{site['lon']}|{site.get('elev', 0)}"
+        if high_weight(ev) != 1.0:
+            sig += f"|hw{high_weight(ev)}"  # 算法不同，與舊紀錄區分（網頁 sigOf 要一致）
         prev = old.get(ev["id"], {})
         recs = {r["init_time"]: r for r in prev.get("runs", [])} if prev.get("sig") == sig else {}
         for run in runs:
@@ -362,7 +377,7 @@ def update_event_history(sites: list[dict], runs: list[dict], nb_runs: dict[str,
             nb = nb_runs.get(site["id"], {}).get(k)
             if k in recs or nb is None:
                 continue
-            los = line_of_sight(site, nb, ev["_ms"], float(ev["az"]), float(ev["el"]))
+            los = line_of_sight(site, nb, ev["_ms"], float(ev["az"]), float(ev["el"]), high_weight(ev))
             if los is None:
                 continue
             if los["score"] is None:
@@ -382,24 +397,29 @@ def update_event_history(sites: list[dict], runs: list[dict], nb_runs: dict[str,
                 "rain": rain,
             }
         entry = {"sig": sig, "runs": sorted(recs.values(), key=lambda r: r["init_time"])}
-        # 整晚逐時：用最新一筆涵蓋當晚的起報
-        night = prev.get("night") if prev.get("sig") == sig else None
-        for run in sorted(runs, key=lambda r: r["init_time"], reverse=True):
-            nb = nb_runs.get(site["id"], {}).get(run["init_time"])
-            if nb is None:
-                continue
-            if night and night.get("init_time") >= run["init_time"]:
-                break  # 已經是最新的
-            try:
-                curve = _night_curve(ev, site, run, nb)
-            except Exception as e:  # 天文計算失敗不影響其他事件
-                log(f"警告：{ev['id']} 整晚預報計算失敗：{e}")
-                curve = None
-            if curve:
-                night = curve
-                break
-        if night:
-            entry["night"] = night
+        # 整晚逐時（事件當晚與前後各兩晚）：每晚用最新一筆涵蓋那晚的起報
+        prev_n = {n.get("offset", 0): n for n in prev.get("nights", [])} if prev.get("sig") == sig else {}
+        nights = []
+        for off in NIGHT_OFFSETS:
+            night = prev_n.get(off)
+            for run in sorted(runs, key=lambda r: r["init_time"], reverse=True):
+                nb = nb_runs.get(site["id"], {}).get(run["init_time"])
+                if nb is None:
+                    continue
+                if night and night.get("init_time") >= run["init_time"]:
+                    break  # 已經是最新的
+                try:
+                    curve = _night_curve(ev, site, run, nb, off)
+                except Exception as e:  # 天文計算失敗不影響其他事件
+                    log(f"警告：{ev['id']} 整晚預報計算失敗：{e}")
+                    curve = None
+                if curve:
+                    night = curve
+                    break
+            if night:
+                nights.append(night)
+        if nights:
+            entry["nights"] = nights
         out[ev["id"]] = entry
     # 起報的時間範圍（中繼資料，不含預報值），網頁用來判斷「還沒進入預報範圍」
     meta_runs = []

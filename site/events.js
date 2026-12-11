@@ -62,8 +62,10 @@
     return res.json();
   }
 
+  const HIGH_WEIGHT_BRIGHT = 0.5; // 與 scripts/fetch_forecast.py 一致：行星、月亮的高雲權重
   const sigOf = (ev, site) =>
-    `${ev.site}|${ev.time}|${Number(ev.az).toFixed(2)}|${Number(ev.el).toFixed(2)}|${site.lat}|${site.lon}|${site.elev ?? 0}`;
+    `${ev.site}|${ev.time}|${Number(ev.az).toFixed(2)}|${Number(ev.el).toFixed(2)}|${site.lat}|${site.lon}|${site.elev ?? 0}` +
+    (ev.target?.type === "planet" ? `|hw${HIGH_WEIGHT_BRIGHT}` : "");
 
   // 各次起報對這個事件的預報；事件改過（sig 不同）就當作還沒算
   function forecastsFor(ev, site) {
@@ -90,12 +92,47 @@
   }
 
   // 當晚逐時（17–07 時）：目標每小時依當時位置重算視線
-  function nightFor(ev, site) {
+  // 事件當晚與前後各兩晚（offset −2…2）；舊格式只有 night（當晚）
+  const OFFSETS = [-2, -1, 0, 1, 2];
+  function nightsFor(ev, site) {
     const h = data.events?.[ev.id];
-    return h && h.sig === sigOf(ev, site) && h.night ? h.night : null;
+    if (!h || h.sig !== sigOf(ev, site)) return null;
+    const list = h.nights || (h.night ? [{ ...h.night, offset: 0 }] : []);
+    return list.length ? Object.fromEntries(list.map((n) => [n.offset ?? 0, n])) : null;
   }
 
-  function nightHtml(night, evMs) {
+  // 第 off 晚 17 時（台灣時間）的時刻；事件在中午前算前一晚
+  function nightStart(evMs, off) {
+    const DAY = 24 * H, tl = evMs + TZ;
+    let day = Math.floor(tl / DAY);
+    if ((tl - day * DAY) / H < 12) day -= 1;
+    return (day + off) * DAY + 17 * H - TZ;
+  }
+  const OFF_NAME = { "-2": "事件前 2 晚", "-1": "事件前 1 晚", 0: "事件當晚", 1: "事件後 1 晚", 2: "事件後 2 晚" };
+
+  function nightPanel(nights, evMs, off) {
+    const n = nights[off];
+    const date = Clock.format(nightStart(evMs, off), { mode: 24 }).replace(/\d\d:\d\d$/, "");
+    const nav = `<div class="night-nav">
+        <button type="button" class="nav prev" data-off="${off - 1}" ${off <= OFFSETS[0] ? "disabled" : ""} aria-label="前一晚">◀</button>
+        <span class="night-title"><b>${date}晚上</b> · ${OFF_NAME[off]}</span>
+        <button type="button" class="nav next" data-off="${off + 1}" ${off >= OFFSETS[OFFSETS.length - 1] ? "disabled" : ""} aria-label="後一晚">▶</button>
+      </div>`;
+    if (!n) return nav + `<p class="hint">這晚沒有逐時預報（超出預報範圍、已經過去，或目標整晚太低）。</p>`;
+    return nav + nightHtml(n, evMs, off);
+  }
+
+  function mountNights(body, nights, evMs) {
+    const box = body.querySelector(".night");
+    if (!box) return;
+    const show = (off) => {
+      box.innerHTML = nightPanel(nights, evMs, off);
+      box.querySelectorAll("button.nav").forEach((b) => (b.onclick = () => show(Number(b.dataset.off))));
+    };
+    show(0);
+  }
+
+  function nightHtml(night, evMs, off = 0) {
     const hs = night.hours, n = hs.length;
     const W = 600, Hh = 150, pl = 26, pr = 6, pt = 18, pb = 34;
     const bw = (W - pl - pr) / n;
@@ -122,16 +159,17 @@
       return `<g>${bg}${bar}${lab}<title>${lh}:00　${tip}（${sunTxt}）</title></g>`;
     }).join("");
     // 事件時間標線
-    const t0 = Date.parse(hs[0].t), fi = (evMs - t0) / H;
-    const mark = fi >= 0 && fi <= n - 1 ? `<line x1="${x(fi) + bw / 2}" x2="${x(fi) + bw / 2}" y1="${pt - 6}" y2="${Hh - pb}" class="evline"><title>事件時刻 ${Clock.format(evMs, { week: false })}</title></line><text x="${x(fi) + bw / 2}" y="${pt - 8}" class="evlab" style="text-anchor:${fi < 1 ? "start" : fi > n - 2 ? "end" : "middle"}">事件 ${Clock.format(evMs).replace(/^.*）/, "")}</text>` : "";
+    const markMs = evMs + off * 24 * H, hm = Clock.format(markMs).replace(/^.*）/, "");
+    const t0 = Date.parse(hs[0].t), fi = (markMs - t0) / H;
+    const cls = off === 0 ? "evline" : "evline same", lcls = off === 0 ? "evlab" : "evlab same";
+    const mark = fi >= 0 && fi <= n - 1 ? `<line x1="${x(fi) + bw / 2}" x2="${x(fi) + bw / 2}" y1="${pt - 6}" y2="${Hh - pb}" class="${cls}"><title>${off === 0 ? "事件時刻" : "與事件相同的時刻"} ${Clock.format(markMs, { week: false })}</title></line><text x="${x(fi) + bw / 2}" y="${pt - 8}" class="${lcls}" style="text-anchor:${fi < 1 ? "start" : fi > n - 2 ? "end" : "middle"}">${off === 0 ? "事件" : "同時刻"} ${hm}</text>` : "";
     const grid = [0, 50, 100].map((s) => `<line x1="${pl}" x2="${W - pr}" y1="${y(s)}" y2="${y(s)}" class="g"/><text x="${pl - 4}" y="${y(s) + 4}" class="ay">${s}</text>`).join("");
     const bestTxt = best ? `天黑後最佳時段：<b>${Clock.hour(Date.parse(best.t))}:00</b>（${best.score}）` : "天黑後目標都不在可觀測的仰角。";
-    return `<div class="night">
-      <p class="hint">當晚逐時晴空指數（台灣時間，${fmtInit(Date.parse(night.init_time))} 起報）· ${bestTxt}</p>
-      <svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="當晚逐時晴空指數">${grid}${cells}${mark}</svg>
-      <p class="legend"><span class="sw-line"></span>事件時刻 <span class="sw sky-d"></span>天還亮 <span class="sw sky-t"></span>曙暮光 <span class="sw sky-n"></span>全黑 · ▾ 目標太低 · 滑過長條看細節</p>
-      <p class="legend">黃色虛線是這個事件設定的時刻，上方的大數字與「各次起報」都是這個時刻的預報；其他時段可以看長條比較。背景深淺是天色：太陽高於 −6° 為天還亮，−6° 到 −18° 為曙暮光，低於 −18° 為全黑。</p>
-    </div>`;
+    return `
+      <p class="hint">逐時晴空指數（台灣時間，${fmtInit(Date.parse(night.init_time))} 起報）· ${bestTxt}</p>
+      <svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${OFF_NAME[off]}逐時晴空指數">${grid}${cells}${mark}</svg>
+      <p class="legend"><span class="sw-line"></span>事件時刻 <span class="sw-line same"></span>其他晚的同一時刻 <span class="sw sky-d"></span>天還亮 <span class="sw sky-t"></span>曙暮光 <span class="sw sky-n"></span>全黑 · ▾ 目標太低 · 滑過長條看細節</p>
+      <p class="legend">黃色虛線是這個事件設定的時刻，上方的大數字與「各次起報」都是這個時刻的預報；按 ◀ ▶ 可看事件前後各兩晚，比較改期的機會。背景深淺是天色：太陽高於 −6° 為天還亮，−6° 到 −18° 為曙暮光，低於 −18° 為全黑。</p>`;
   }
 
   function skyNotes(ev, site, ms) {
@@ -203,8 +241,9 @@
         why = `還沒進入預報範圍。WN3 只預報 15 天，約 ${fmtTime(ms - FORECAST_SPAN_H * H).replace(/\s?\d\d:\d\d$/, "")} 之後的起報才會涵蓋這個時間。`;
       else if (lh >= 8 && lh < 17) why = "事件時間在白天（只計算台灣時間 17–07 時）。";
       else why = "目前的預報資料沒有涵蓋這個時間（可能需要抓取較新的預報）。";
-      const nt = nightFor(ev, site);
-      body.innerHTML = `<p class="status">${why}</p>${nt ? nightHtml(nt, ms) : ""}${notesHtml}`;
+      const nts = nightsFor(ev, site);
+      body.innerHTML = `<p class="status">${why}</p>${nts ? `<div class="night"></div>` : ""}${notesHtml}`;
+      if (nts) mountNights(body, nts, ms);
       return;
     }
 
@@ -236,8 +275,10 @@
         ${trendSvg(list)}
         <p class="runs">${list.slice(-6).map((x) => `<span title="提前 ${Math.round(x.lead_h)} 小時">${fmtInit(Date.parse(x.init_time))}：<b>${x.score}</b></span>`).join("")}</p>
       </div>
-      ${nightFor(ev, site) ? nightHtml(nightFor(ev, site), ms) : ""}
+      ${nightsFor(ev, site) ? `<div class="night"></div>` : ""}
       ${notesHtml}`;
+    const nts = nightsFor(ev, site);
+    if (nts) mountNights(body, nts, ms);
   }
 
   async function init() {

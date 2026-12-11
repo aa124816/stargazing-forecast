@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>事件與地點管理</title>
-  <link rel="stylesheet" href="style.css?v=20261211l">
+  <link rel="stylesheet" href="style.css?v=20261211o">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="admin.css?v=20261211l">
+  <link rel="stylesheet" href="admin.css?v=20261211o">
 </head>
 <body>
   <header class="top">
@@ -168,15 +168,41 @@
       </div>
       <p class="msg" id="evSaveMsg"></p>
     </section>
+    <section id="method">
+      <details class="gen">
+        <summary>晴空指數怎麼算</summary>
+        <div class="method">
+          <p><b>資料</b>：WeatherNext 3 每個地點周圍 50 km 內的格點（0.1°，約 10 km 一格），每小時的低、中、高雲量（系集平均），以及地點最近格點的降水量。</p>
+          <p><b>沿視線取雲量</b>：從觀測點朝目標的方位、仰角畫一條視線，三層雲各對應一段海拔高度：</p>
+          <table class="site-table method-table">
+            <thead><tr><th>雲層</th><th>高度（海拔）</th></tr></thead>
+            <tbody><tr><td>低雲 L</td><td>0–2 km</td></tr><tr><td>中雲 M</td><td>2–6.5 km</td></tr><tr><td>高雲 H</td><td>6.5–12 km</td></tr></tbody>
+          </table>
+          <p>每隔 0.25 km 高度算出視線所在的水平位置（考慮地球曲率），取 8 km 內最近格點的該層雲量（整點之間線性內插），同一層取平均，得到該層的「視線雲量」。地點海拔以下的部分不算。仰角越低，視線越斜、看得越遠：仰角 54° 時高雲層頂約在水平 9 km 外，仰角 20° 時約 33 km。</p>
+          <p class="formula"><b>晴空指數</b> = 100 ×（1 − L）×（1 − M）×（1 − H）</p>
+          <p>L、M、H 為三層的視線雲量（0–1），代表光線依序穿過三層都沒被擋住的機率。三段視線在不同高度、彼此分開，所以當成隨機重疊（數值模式合成總雲量時，被晴空隔開的雲層也是這樣處理）。</p>
+          <p class="formula"><b>行星、月亮事件</b> = 100 ×（1 − L）×（1 − M）×（1 − 0.5 × H）</p>
+          <p>WN3 只有雲的覆蓋比例，沒有厚薄（光學厚度）。高雲多為卷雲，常常很薄：觀測深空天體、流星雨、銀河時，薄卷雲就足以毀掉夜空，所以三層同權重；行星、月亮夠亮，透過薄卷雲通常還看得到，高雲只算一半。<b>0.5 是經驗值，不是文獻值</b>，之後可依實際觀測調整（<code>HIGH_WEIGHT_BRIGHT</code>）。加拿大氣象局的天文雲量預報也區分「雲量」與「不透明度」，並指出薄卷雲除行星觀測外都不利觀星。</p>
+          <ul>
+            <li>地點那一小時降水 ≥ 0.2 mm：指數減半。</li>
+            <li>目標仰角低於 5°：不計算。</li>
+            <li>天頂晴空：同樣算法，視線朝正上方。</li>
+            <li>主要遮擋：視線雲量最高、且達 15% 以上的那一層。</li>
+            <li>評語：≥ 75 很有希望、≥ 50 有機會、≥ 25 不太樂觀，其餘幾乎看不到。</li>
+          </ul>
+          <p class="hint">限制：雲量是格點內被雲覆蓋的比例，不知道雲確切的位置；系集平均看不出預報的分歧；高雲的厚薄只能用經驗權重粗略處理；分層雲量本身的預報可靠度也比總雲量低；霧霾、光害、月光不在指數內。程式在 <code>scripts/fetch_forecast.py</code> 的 <code>line_of_sight()</code>。</p>
+        </div>
+      </details>
+    </section>
   </main>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="config.js?v=20261211l"></script>
-  <script src="auth.js?v=20261211l"></script>
-  <script src="clock.js?v=20261211l"></script>
-  <script src="astro.js?v=20261211l"></script>
-  <script src="admin.js?v=20261211l"></script>
-  <script src="admin-events.js?v=20261211l"></script>
+  <script src="config.js?v=20261211o"></script>
+  <script src="auth.js?v=20261211o"></script>
+  <script src="clock.js?v=20261211o"></script>
+  <script src="astro.js?v=20261211o"></script>
+  <script src="admin.js?v=20261211o"></script>
+  <script src="admin-events.js?v=20261211o"></script>
 </body>
 </html>
