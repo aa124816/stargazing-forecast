@@ -6,5 +6,11 @@
   { "id": "cingjing",     "name": "清境農場", "region": "南投仁愛", "lat": 24.0590, "lon": 121.1600, "elev": 1750 },
   { "id": "tataka",       "name": "塔塔加",  "region": "玉山國家公園", "lat": 23.4870, "lon": 120.8820, "elev": 2610 },
   { "id": "luye",         "name": "鹿野高台", "region": "台東鹿野", "lat": 22.9120, "lon": 121.1300, "elev": 370 },
-  { "id": "longpan",      "name": "龍磐公園", "region": "屏東墾丁", "lat": 21.9570, "lon": 120.8500, "elev": 50 }
+  { "id": "longpan",      "name": "龍磐公園", "region": "屏東墾丁", "lat": 21.9570, "lon": 120.8500, "elev": 50 },
+  { "id": "mrt-taipei",   "name": "MRT#0 台北", "region": "MRT 掩星觀測站", "lat": 25.0071, "lon": 121.5357, "elev": 25 },
+  { "id": "mrt-kenting",  "name": "MRT#1 墾丁", "region": "MRT 掩星觀測站", "lat": 22.0501, "lon": 120.6984, "elev": 25 },
+  { "id": "mrt-kinmen",   "name": "MRT#2 金門", "region": "MRT 掩星觀測站", "lat": 24.4360, "lon": 118.3140, "elev": 25 },
+  { "id": "mrt-matsu",    "name": "MRT#3 馬祖", "region": "MRT 掩星觀測站", "lat": 26.1690, "lon": 119.9229, "elev": 25 },
+  { "id": "mrt-ludao",    "name": "MRT#4 綠島", "region": "MRT 掩星觀測站", "lat": 22.6751, "lon": 121.5003, "elev": 10 },
+  { "id": "mrt-lulin",    "name": "MRT#5 鹿林", "region": "MRT 掩星觀測站", "lat": 23.4694, "lon": 120.8725, "elev": 2855 }
 ]

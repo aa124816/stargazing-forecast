@@ -102,6 +102,12 @@ jobs:
             python scripts/fetch_forecast.py
           fi
 
+      # MRT 掩星日曆：抓接下來一個月的事件，用 raw/ 算各站晴空指數（不查 BigQuery）
+      - name: MRT 掩星
+        if: (inputs.mode || 'fetch') == 'fetch'
+        continue-on-error: true
+        run: python scripts/occultations.py
+
       - name: 保存原始資料快取
         if: (inputs.mode || 'fetch') == 'fetch' && hashFiles('raw/forecast.json') != ''
         uses: actions/cache/save@v6
@@ -160,9 +166,13 @@ jobs:
         run: python scripts/resolve_horizons.py
       - name: 重算事件
         run: python scripts/fetch_forecast.py --events-only
+      - name: MRT 掩星
+        continue-on-error: true
+        run: python scripts/occultations.py
       - name: Commit 結果
         run: |
           git add site/events.json site/data/events_forecast.json
+          if [ -e site/data/occultations.json ]; then git add site/data/occultations.json; fi
           if git diff --cached --quiet; then
             echo "沒有需要寫回的結果"
           else

@@ -64,7 +64,9 @@ GitHub Actions
 | `scripts/inspect_schema.py` | 確認 BigQuery 的欄位名稱，不會產生費用 |
 | `scripts/setup_gcp_wif.ps1` | 設定 GCP Workload Identity Federation |
 | `.github/workflows/update.yml` | 抓資料、重算事件、部署 |
-| `site/index.html` | 首頁：天文事件雲量預報（`events.js`、`events.css`） |
+| `site/index.html` | 首頁：MRT 掩星雲量預報（`occ.js`、`occ.css`，資料 `site/data/occultations.json`） |
+| `site/events.html` | 天文事件雲量預報（`events.js`、`events.css`） |
+| `scripts/occultations.py` | 抓 MRT 掩星日曆接下來 30 天的事件，用 raw/ 算各 MRT 站（`sites.json` 中 id 以 `mrt-` 開頭）的視線晴空指數 |
 | `site/admin.html` | 事件與地點管理頁（`admin.js`、`admin-events.js`、`admin.css`） |
 | `site/usage.html` | 用量儀表板與手動更新按鈕（`usage.js`、`usage.css`） |
 | `site/astro.js` | 太陽、月亮、行星位置，赤經赤緯換算方位仰角（含歲差），行星衝 |

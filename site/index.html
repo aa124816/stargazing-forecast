@@ -3,39 +3,42 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>天文事件雲量預報</title>
-  <link rel="stylesheet" href="style.css?v=20261211p">
-  <link rel="stylesheet" href="events.css?v=20261211p">
+  <title>MRT 掩星雲量預報</title>
+  <link rel="stylesheet" href="style.css?v=20261211q">
+  <link rel="stylesheet" href="occ.css?v=20261211q">
 </head>
 <body>
   <header class="top">
-    <nav class="nav" aria-label="網站導覽"><a href="./" aria-current="page">事件預報</a><a href="admin.html">事件與地點管理</a></nav>
+    <nav class="nav" aria-label="網站導覽"><a href="./" aria-current="page">掩星預報</a><a href="events.html">事件預報</a><a href="admin.html">事件與地點管理</a></nav>
     <div>
-      <h1>天文事件雲量預報</h1>
+      <h1>MRT 掩星雲量預報</h1>
       <p class="sub"><span id="meta">載入中…</span></p>
     </div>
     <div id="clockBox"></div>
   </header>
 
-  <div class="banner" id="demoBanner" hidden>目前顯示的是<strong>測試用假資料</strong>。</div>
-
   <main>
-    <div id="upcoming" class="ev-list"><p class="hint">載入中…</p></div>
+    <section class="occ-intro">
+      <p>接下來一個月內，<a href="https://perso.imcce.fr/melaine-saillenfest/mrt/occultations/calendar.html" target="_blank" rel="noopener">MRT 掩星日曆</a>上的小天體掩星事件，以及各 MRT 觀測站在掩星時刻、朝恆星方向的<b>視線晴空指數</b>。超過天氣預報範圍（約 15 天）的事件先列出時間與方位，進入範圍後才會有分數。</p>
+      <p class="legend" id="legend"></p>
+    </section>
 
-    <details id="pastBox" hidden>
-      <summary>已結束的事件 <span id="pastCount"></span></summary>
-      <div id="past" class="ev-list"></div>
-    </details>
+    <div id="list"><p class="hint">載入中…</p></div>
+
+    <section class="occ-stations">
+      <h2>觀測站</h2>
+      <div id="stations"></div>
+    </section>
   </main>
 
   <footer>
-    <p>視線晴空指數：依目標的方位與仰角，算出視線穿過低雲（0–2 km）、中雲（2–6.5 km）、高雲（6.5–12 km）時經過的格點雲量，晴空指數 = (1−低)(1−中)(1−高) × 100（行星、月亮等明亮目標透過薄卷雲通常還看得到，高雲只算一半：(1−0.5×高)，此為經驗值）；測站海拔以下的雲層不計，測站有降水時減半。事件時刻落在整點之間時，取前後兩小時內插。時間皆為台灣時間（UTC+8）。</p>
-    <p><strong>個人非營利專案，不是中央氣象署或任何氣象機關的產品，也未經其背書。</strong>本站的晴空指數是實驗性模式資料的衍生結果，僅供參考，不能取代官方天氣預報與警報。</p>
+    <p>掩星事件：<a href="https://perso.imcce.fr/melaine-saillenfest/mrt/occultations/calendar.html" target="_blank" rel="noopener">MRT 計畫掩星日曆</a>，原始預報來自 LIneA、Lucky Star、GaiaMoons，詳細資料（掩星帶、恆星）請點事件名稱看原始預報頁。日曆給的是各站平均的方位與仰角；本站以此反推恆星位置，再算出每一站的方位、仰角。觀測站座標取自 MRT 網站。</p>
+    <p>視線晴空指數：依恆星的方位與仰角，算出視線穿過低雲（0–2 km）、中雲（2–6.5 km）、高雲（6.5–12 km）時經過的格點雲量，晴空指數 = (1−低)(1−中)(1−高) × 100；測站海拔以下的雲層不計，測站有降水時減半。雲量是逐時預報，掩星只有幾秒，分數代表那個時段、那個方向的整體雲況。時間皆為台灣時間（UTC+8）。</p>
+    <p><strong>個人非營利專案，不是中央氣象署或任何氣象機關的產品，也未經其背書，與 MRT 計畫無隸屬關係。</strong>本站的晴空指數是實驗性模式資料的衍生結果，僅供參考，不能取代官方天氣預報與警報。</p>
     <p class="legal" lang="en">Forecast data: Google DeepMind WeatherNext 3, accessed via Google BigQuery. © 2024-6 Google LLC, whose machine learning models were used to create the experimental data made available under the following licence terms <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" style="color:inherit">https://storage.googleapis.com/weathernext-public/terms-of-use.pdf</a>. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</p>
   </footer>
 
-  <script src="clock.js?v=20261211p"></script>
-  <script src="astro.js?v=20261211p"></script>
-  <script src="events.js?v=20261211p"></script>
+  <script src="clock.js?v=20261211q"></script>
+  <script src="occ.js?v=20261211q"></script>
 </body>
 </html>
