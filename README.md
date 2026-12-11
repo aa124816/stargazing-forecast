@@ -26,7 +26,7 @@ WN3 未來時間（及 1 小時內）的資料受 [GDM Real-Time Weather Forecas
 
 ```
 GitHub Actions
-  手動觸發 mode = fetch（抓新預報）
+  每天台灣時間 12:00 自動執行（cron 0 4 * * *，UTC），或手動觸發 mode = fetch（抓新預報）
     ├─ 取回 raw/ 快取
     ├─ scripts/resolve_horizons.py：向 JPL Horizons 查小行星／彗星座標
     ├─ scripts/fetch_forecast.py
@@ -43,7 +43,14 @@ GitHub Actions
     不查 BigQuery
 ```
 
-`raw/` 快取超過 7 天沒用到會被 GitHub 清掉。這時新增的事件要等下一次「抓最新預報」才會有指數；抓取程式發現沒有舊資料時會自動重抓。
+每天中午的排程會讓快取持續更新。`raw/` 快取超過 7 天沒用到會被 GitHub 清掉（例如排程被停用時）。
+
+**資料保存**：
+
+- 公開的 `events_forecast.json`：每個事件保留所有起報的指數，事件過後 7 天刪除；整晚逐時只保留最新一筆起報。舊版本留在 git 歷史裡（只有衍生指數）。
+- 原始資料 `raw/`：只保留最新 2 筆起報（`KEEP_RUNS`），存在 Actions 快取，不進 git。
+- 用量 `usage.json`：只有本月（太平洋時間）。
+- 公開 repo 的排程在 60 天沒有任何活動後會被 GitHub 自動停用；每天有新預報就會有 commit，通常不會發生，若停用到 Actions 頁面重新啟用即可。這時新增的事件要等下一次「抓最新預報」才會有指數；抓取程式發現沒有舊資料時會自動重抓。
 
 ## 檔案
 
