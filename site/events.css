@@ -118,3 +118,5 @@ footer .legal { font-size: 12px; opacity: .85; }
 .night .sky-n, .legend .sky-n { fill: #0a0f1c; background: #0a0f1c; }
 .night .legend { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
 .legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid #3a4666; vertical-align: -2px; margin-left: 6px; }
+.legend .sw-line { display: inline-block; width: 0; height: 13px; border-left: 2px dashed #ffd27a; vertical-align: -2px; margin: 0 4px 0 2px; }
+.night .legend + .legend { margin-top: 4px; }

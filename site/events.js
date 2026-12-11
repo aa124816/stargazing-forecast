@@ -123,13 +123,14 @@
     }).join("");
     // 事件時間標線
     const t0 = Date.parse(hs[0].t), fi = (evMs - t0) / H;
-    const mark = fi >= 0 && fi <= n - 1 ? `<line x1="${x(fi) + bw / 2}" x2="${x(fi) + bw / 2}" y1="${pt - 6}" y2="${Hh - pb}" class="evline"/><text x="${x(fi) + bw / 2}" y="${pt - 8}" class="evlab">事件</text>` : "";
+    const mark = fi >= 0 && fi <= n - 1 ? `<line x1="${x(fi) + bw / 2}" x2="${x(fi) + bw / 2}" y1="${pt - 6}" y2="${Hh - pb}" class="evline"><title>事件時刻 ${Clock.format(evMs, { week: false })}</title></line><text x="${x(fi) + bw / 2}" y="${pt - 8}" class="evlab" style="text-anchor:${fi < 1 ? "start" : fi > n - 2 ? "end" : "middle"}">事件 ${Clock.format(evMs).replace(/^.*）/, "")}</text>` : "";
     const grid = [0, 50, 100].map((s) => `<line x1="${pl}" x2="${W - pr}" y1="${y(s)}" y2="${y(s)}" class="g"/><text x="${pl - 4}" y="${y(s) + 4}" class="ay">${s}</text>`).join("");
     const bestTxt = best ? `天黑後最佳時段：<b>${Clock.hour(Date.parse(best.t))}:00</b>（${best.score}）` : "天黑後目標都不在可觀測的仰角。";
     return `<div class="night">
       <p class="hint">當晚逐時晴空指數（台灣時間，${fmtInit(Date.parse(night.init_time))} 起報）· ${bestTxt}</p>
       <svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="當晚逐時晴空指數">${grid}${cells}${mark}</svg>
-      <p class="legend"><span class="sw sky-d"></span>天還亮 <span class="sw sky-t"></span>曙暮光 <span class="sw sky-n"></span>全黑 · ▾ 目標太低 · 滑過長條看細節</p>
+      <p class="legend"><span class="sw-line"></span>事件時刻 <span class="sw sky-d"></span>天還亮 <span class="sw sky-t"></span>曙暮光 <span class="sw sky-n"></span>全黑 · ▾ 目標太低 · 滑過長條看細節</p>
+      <p class="legend">黃色虛線是這個事件設定的時刻，上方的大數字與「各次起報」都是這個時刻的預報；其他時段可以看長條比較。背景深淺是天色：太陽高於 −6° 為天還亮，−6° 到 −18° 為曙暮光，低於 −18° 為全黑。</p>
     </div>`;
   }
 
