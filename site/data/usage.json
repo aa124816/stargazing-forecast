@@ -1,14 +1,14 @@
 {
- "updated_at": "2026-12-13T18:49:27Z",
+ "updated_at": "2026-12-14T20:24:28Z",
  "month": "2026-12",
  "billing_tz": "America/Los_Angeles",
  "scope": "project",
  "free_bytes": 1099511627776,
  "quota_stop": 0.9,
- "used_bytes": 5186256896,
- "app_bytes": 5186256896,
+ "used_bytes": 6128926720,
+ "app_bytes": 6128926720,
  "other_bytes": 0,
- "avg_fetch_bytes": 707614037,
+ "avg_fetch_bytes": 731007268,
  "days": [
   {
    "date": "2026-12-01",
@@ -84,15 +84,15 @@
   },
   {
    "date": "2026-12-13",
-   "bytes": 822083584,
-   "app_bytes": 822083584,
-   "jobs": 2
+   "bytes": 864026624,
+   "app_bytes": 864026624,
+   "jobs": 4
   },
   {
    "date": "2026-12-14",
-   "bytes": 0,
-   "app_bytes": 0,
-   "jobs": 0
+   "bytes": 900726784,
+   "app_bytes": 900726784,
+   "jobs": 2
   },
   {
    "date": "2026-12-15",
@@ -198,6 +198,34 @@
   }
  ],
  "recent": [
+  {
+   "time": "2026-12-14T20:24:24Z",
+   "bytes": 20971520,
+   "cache": false,
+   "app": true,
+   "step": "usage"
+  },
+  {
+   "time": "2026-12-14T20:22:30Z",
+   "bytes": 871366656,
+   "cache": false,
+   "app": true,
+   "step": "fetch"
+  },
+  {
+   "time": "2026-12-14T20:22:22Z",
+   "bytes": 29360128,
+   "cache": false,
+   "app": true,
+   "step": "discover"
+  },
+  {
+   "time": "2026-12-13T18:49:25Z",
+   "bytes": 20971520,
+   "cache": false,
+   "app": true,
+   "step": "usage"
+  },
   {
    "time": "2026-12-13T18:49:23Z",
    "bytes": 20971520,
@@ -379,34 +407,6 @@
    "cache": false,
    "app": true,
    "step": "discover"
-  },
-  {
-   "time": "2026-12-10T06:52:17Z",
-   "bytes": 0,
-   "cache": false,
-   "app": true,
-   "step": "usage"
-  },
-  {
-   "time": "2026-12-10T06:52:15Z",
-   "bytes": 0,
-   "cache": false,
-   "app": true,
-   "step": "usage"
-  },
-  {
-   "time": "2026-12-10T06:52:05Z",
-   "bytes": 16777216,
-   "cache": false,
-   "app": true,
-   "step": "discover"
-  },
-  {
-   "time": "2026-12-10T06:23:53Z",
-   "bytes": 0,
-   "cache": false,
-   "app": true,
-   "step": "usage"
   }
  ]
 }
