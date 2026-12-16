@@ -1,14 +1,14 @@
 {
- "updated_at": "2026-12-16T00:01:47Z",
+ "updated_at": "2026-12-16T15:02:43Z",
  "month": "2026-12",
  "billing_tz": "America/Los_Angeles",
  "scope": "project",
  "free_bytes": 1099511627776,
  "quota_stop": 0.9,
- "used_bytes": 7006584832,
- "app_bytes": 7006584832,
+ "used_bytes": 7754219520,
+ "app_bytes": 7754219520,
  "other_bytes": 0,
- "avg_fetch_bytes": 788229558,
+ "avg_fetch_bytes": 774111232,
  "days": [
   {
    "date": "2026-12-01",
@@ -96,15 +96,15 @@
   },
   {
    "date": "2026-12-15",
-   "bytes": 835715072,
-   "app_bytes": 835715072,
-   "jobs": 2
+   "bytes": 877658112,
+   "app_bytes": 877658112,
+   "jobs": 4
   },
   {
    "date": "2026-12-16",
-   "bytes": 0,
-   "app_bytes": 0,
-   "jobs": 0
+   "bytes": 705691648,
+   "app_bytes": 705691648,
+   "jobs": 2
   },
   {
    "date": "2026-12-17",
@@ -198,6 +198,34 @@
   }
  ],
  "recent": [
+  {
+   "time": "2026-12-16T15:02:39Z",
+   "bytes": 20971520,
+   "cache": false,
+   "app": true,
+   "step": "usage"
+  },
+  {
+   "time": "2026-12-16T15:01:27Z",
+   "bytes": 675282944,
+   "cache": false,
+   "app": true,
+   "step": "fetch"
+  },
+  {
+   "time": "2026-12-16T15:01:19Z",
+   "bytes": 30408704,
+   "cache": false,
+   "app": true,
+   "step": "discover"
+  },
+  {
+   "time": "2026-12-16T00:01:46Z",
+   "bytes": 20971520,
+   "cache": false,
+   "app": true,
+   "step": "usage"
+  },
   {
    "time": "2026-12-16T00:01:43Z",
    "bytes": 20971520,
@@ -379,34 +407,6 @@
    "cache": false,
    "app": true,
    "step": "fetch"
-  },
-  {
-   "time": "2026-12-11T01:08:46Z",
-   "bytes": 16777216,
-   "cache": false,
-   "app": true,
-   "step": "discover"
-  },
-  {
-   "time": "2026-12-10T09:31:22Z",
-   "bytes": 20971520,
-   "cache": false,
-   "app": true,
-   "step": "usage"
-  },
-  {
-   "time": "2026-12-10T09:31:20Z",
-   "bytes": 20971520,
-   "cache": false,
-   "app": true,
-   "step": "usage"
-  },
-  {
-   "time": "2026-12-10T09:31:14Z",
-   "bytes": 17825792,
-   "cache": false,
-   "app": true,
-   "step": "discover"
   }
  ]
 }
