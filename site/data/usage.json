@@ -1,14 +1,14 @@
 {
- "updated_at": "2026-12-20T09:55:54Z",
+ "updated_at": "2026-12-21T11:30:41Z",
  "month": "2026-12",
  "billing_tz": "America/Los_Angeles",
  "scope": "project",
  "free_bytes": 1099511627776,
  "quota_stop": 0.9,
- "used_bytes": 11056185344,
- "app_bytes": 11056185344,
+ "used_bytes": 11975786496,
+ "app_bytes": 11975786496,
  "other_bytes": 0,
- "avg_fetch_bytes": 768999424,
+ "avg_fetch_bytes": 776339456,
  "days": [
   {
    "date": "2026-12-01",
@@ -126,15 +126,15 @@
   },
   {
    "date": "2026-12-20",
-   "bytes": 696254464,
-   "app_bytes": 696254464,
-   "jobs": 2
+   "bytes": 738197504,
+   "app_bytes": 738197504,
+   "jobs": 4
   },
   {
    "date": "2026-12-21",
-   "bytes": 0,
-   "app_bytes": 0,
-   "jobs": 0
+   "bytes": 877658112,
+   "app_bytes": 877658112,
+   "jobs": 2
   },
   {
    "date": "2026-12-22",
@@ -198,6 +198,34 @@
   }
  ],
  "recent": [
+  {
+   "time": "2026-12-21T11:30:38Z",
+   "bytes": 20971520,
+   "cache": false,
+   "app": true,
+   "step": "usage"
+  },
+  {
+   "time": "2026-12-21T11:29:04Z",
+   "bytes": 848297984,
+   "cache": false,
+   "app": true,
+   "step": "fetch"
+  },
+  {
+   "time": "2026-12-21T11:28:59Z",
+   "bytes": 29360128,
+   "cache": false,
+   "app": true,
+   "step": "discover"
+  },
+  {
+   "time": "2026-12-20T09:55:52Z",
+   "bytes": 20971520,
+   "cache": false,
+   "app": true,
+   "step": "usage"
+  },
   {
    "time": "2026-12-20T09:55:51Z",
    "bytes": 20971520,
@@ -376,34 +404,6 @@
   {
    "time": "2026-12-14T20:22:30Z",
    "bytes": 871366656,
-   "cache": false,
-   "app": true,
-   "step": "fetch"
-  },
-  {
-   "time": "2026-12-14T20:22:22Z",
-   "bytes": 29360128,
-   "cache": false,
-   "app": true,
-   "step": "discover"
-  },
-  {
-   "time": "2026-12-13T18:49:25Z",
-   "bytes": 20971520,
-   "cache": false,
-   "app": true,
-   "step": "usage"
-  },
-  {
-   "time": "2026-12-13T18:49:23Z",
-   "bytes": 20971520,
-   "cache": false,
-   "app": true,
-   "step": "usage"
-  },
-  {
-   "time": "2026-12-13T18:48:24Z",
-   "bytes": 789577728,
    "cache": false,
    "app": true,
    "step": "fetch"
