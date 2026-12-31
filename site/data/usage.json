@@ -1,14 +1,14 @@
 {
- "updated_at": "2026-12-30T11:32:02Z",
+ "updated_at": "2026-12-31T11:54:46Z",
  "month": "2026-12",
  "billing_tz": "America/Los_Angeles",
  "scope": "project",
  "free_bytes": 1099511627776,
  "quota_stop": 0.9,
- "used_bytes": 19868418048,
- "app_bytes": 19868418048,
+ "used_bytes": 20922236928,
+ "app_bytes": 20922236928,
  "other_bytes": 0,
- "avg_fetch_bytes": 783941632,
+ "avg_fetch_bytes": 808714240,
  "days": [
   {
    "date": "2026-12-01",
@@ -186,18 +186,46 @@
   },
   {
    "date": "2026-12-30",
-   "bytes": 877658112,
-   "app_bytes": 877658112,
-   "jobs": 2
+   "bytes": 919601152,
+   "app_bytes": 919601152,
+   "jobs": 4
   },
   {
    "date": "2026-12-31",
-   "bytes": 0,
-   "app_bytes": 0,
-   "jobs": 0
+   "bytes": 1011875840,
+   "app_bytes": 1011875840,
+   "jobs": 2
   }
  ],
  "recent": [
+  {
+   "time": "2026-12-31T11:54:43Z",
+   "bytes": 20971520,
+   "cache": false,
+   "app": true,
+   "step": "usage"
+  },
+  {
+   "time": "2026-12-31T11:53:30Z",
+   "bytes": 980418560,
+   "cache": false,
+   "app": true,
+   "step": "fetch"
+  },
+  {
+   "time": "2026-12-31T11:53:24Z",
+   "bytes": 31457280,
+   "cache": false,
+   "app": true,
+   "step": "discover"
+  },
+  {
+   "time": "2026-12-30T11:32:00Z",
+   "bytes": 20971520,
+   "cache": false,
+   "app": true,
+   "step": "usage"
+  },
   {
    "time": "2026-12-30T11:31:58Z",
    "bytes": 20971520,
@@ -376,34 +404,6 @@
   {
    "time": "2026-12-24T11:09:15Z",
    "bytes": 613416960,
-   "cache": false,
-   "app": true,
-   "step": "fetch"
-  },
-  {
-   "time": "2026-12-24T11:09:09Z",
-   "bytes": 31457280,
-   "cache": false,
-   "app": true,
-   "step": "discover"
-  },
-  {
-   "time": "2026-12-23T11:10:14Z",
-   "bytes": 20971520,
-   "cache": false,
-   "app": true,
-   "step": "usage"
-  },
-  {
-   "time": "2026-12-23T11:10:12Z",
-   "bytes": 20971520,
-   "cache": false,
-   "app": true,
-   "step": "usage"
-  },
-  {
-   "time": "2026-12-23T11:08:38Z",
-   "bytes": 782237696,
    "cache": false,
    "app": true,
    "step": "fetch"
