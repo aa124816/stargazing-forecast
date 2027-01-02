@@ -1,26 +1,26 @@
 {
- "updated_at": "2027-01-01T12:08:51Z",
+ "updated_at": "2027-01-02T11:05:45Z",
  "month": "2027-01",
  "billing_tz": "America/Los_Angeles",
  "scope": "project",
  "free_bytes": 1099511627776,
  "quota_stop": 0.9,
- "used_bytes": 833617920,
- "app_bytes": 833617920,
+ "used_bytes": 1630535680,
+ "app_bytes": 1630535680,
  "other_bytes": 0,
- "avg_fetch_bytes": 804257792,
+ "avg_fetch_bytes": 785383424,
  "days": [
   {
    "date": "2027-01-01",
    "bytes": 833617920,
    "app_bytes": 833617920,
-   "jobs": 2
+   "jobs": 4
   },
   {
    "date": "2027-01-02",
-   "bytes": 0,
-   "app_bytes": 0,
-   "jobs": 0
+   "bytes": 796917760,
+   "app_bytes": 796917760,
+   "jobs": 2
   },
   {
    "date": "2027-01-03",
@@ -198,6 +198,34 @@
   }
  ],
  "recent": [
+  {
+   "time": "2027-01-02T11:05:41Z",
+   "bytes": 20971520,
+   "cache": false,
+   "app": true,
+   "step": "usage"
+  },
+  {
+   "time": "2027-01-02T11:03:59Z",
+   "bytes": 766509056,
+   "cache": false,
+   "app": true,
+   "step": "fetch"
+  },
+  {
+   "time": "2027-01-02T11:03:53Z",
+   "bytes": 30408704,
+   "cache": false,
+   "app": true,
+   "step": "discover"
+  },
+  {
+   "time": "2027-01-01T12:08:50Z",
+   "bytes": 0,
+   "cache": false,
+   "app": true,
+   "step": "usage"
+  },
   {
    "time": "2027-01-01T12:08:48Z",
    "bytes": 0,
